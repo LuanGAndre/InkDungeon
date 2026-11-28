@@ -2,7 +2,7 @@
 
 Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windows. Você desenha em cores à esquerda e vê o mapa com a arte à direita.
 
-[Vídeo de demonstração](docs/dungeon-painter-demo.mp4)
+![Demonstração do Dungeon Painter](docs/dungeon-painter-demo.gif)
 
 ## Rodar
 
