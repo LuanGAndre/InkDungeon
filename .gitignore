@@ -494,5 +494,4 @@ FA_*.zip
 
 # Mapas gerados podem conter essa arte, então nenhum PNG é versionado.
 *.png
-!/exemplo-seed-42.png
 /saida/
