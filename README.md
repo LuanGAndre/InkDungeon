@@ -6,15 +6,6 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 
 ![Demonstração do Dungeon Painter](docs/dungeon-painter-demo.gif)
 
-## Rodar
-
-```bash
-dotnet run -c Release --project src/DungeonPainter.App
-dotnet test
-```
-
-A pasta da arte vem do arquivo `.env` (modelo em `.env.example`) ou da página **Mapa** do app. Sem a arte, use o terreno **Cores simples**.
-
 ## O que faz
 
 - **Sala** e **Corredor** são pincéis separados; a sala não precisa fechar o contorno.
