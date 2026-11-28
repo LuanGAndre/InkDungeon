@@ -2,7 +2,7 @@
 // Aqui só há caminhos: a arte continua na sua pasta. Ajuste "root" se guardar a biblioteca em outro lugar.
 // Uso pessoal apenas; não copie as imagens para o projeto.
 {
-  "root": "%MASMORRA_ART_DIR%/FA Library/assets/webp",
+  "root": "%DUNGEON_PAINTER_ART_DIR%/FA Library/assets/webp",
   "pixelsPerCell": 200,
   "tiles": {
     // Wall: "image" é a rocha de fundo; straight, corner e cross são as paredes.
