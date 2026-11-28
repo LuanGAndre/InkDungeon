@@ -1,5 +1,7 @@
 # Dungeon Painter
 
+> **Todos os direitos reservados. Não é permitido copiar, modificar, usar ou distribuir este projeto** sem autorização por escrito do autor. Veja a [LICENSE](LICENSE).
+
 Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windows. Você desenha em cores à esquerda e vê o mapa com a arte à direita.
 
 ![Demonstração do Dungeon Painter](docs/dungeon-painter-demo.gif)
@@ -51,3 +53,7 @@ dotnet run --project src/DungeonPainter.Cli -- --help
 ## Arte
 
 Arte da **Forgotten Adventures — https://www.forgotten-adventures.net/**. Ela não faz parte do repositório, é só para **uso pessoal** e não pode ser redistribuída.
+
+## Licença
+
+(c) 2026 LuanGAndre. Todos os direitos reservados: não é código aberto. Veja a [LICENSE](LICENSE).
