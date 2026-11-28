@@ -482,7 +482,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# ---------- Dungeon Painter ----------
+# ---------- Ink Dungeon ----------
 
 # Arte da Forgotten Adventures: só para uso pessoal, não pode ser redistribuída.
 # Guarde-a fora do projeto; estas regras são a rede de segurança.

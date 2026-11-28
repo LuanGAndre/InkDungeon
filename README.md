@@ -1,10 +1,10 @@
-# Dungeon Painter
+# Ink Dungeon
 
 > **Todos os direitos reservados. Não é permitido copiar, modificar, usar ou distribuir este projeto** sem autorização por escrito do autor. Veja a [LICENSE](LICENSE).
 
 Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windows. Você desenha em cores à esquerda e vê o mapa com a arte à direita.
 
-![Demonstração do Dungeon Painter](docs/dungeon-painter-demo.gif)
+![Demonstração do Ink Dungeon](docs/ink-dungeon-demo.gif)
 
 ## O que faz
 
@@ -13,7 +13,7 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 - **Gerar mapa** sorteia masmorras, cavernas, catacumbas, templos, fortalezas, tavernas e ruínas.
 - **Mobiliar** põe móveis nas salas.
 - **Contorno na prévia:** paredes retas (construção) ou irregulares (caverna), sem mudar o desenho.
-- Salva o desenho (`.dungeon.json`) e exporta o mapa em PNG.
+- Salva o desenho (`.inkdungeon.json`) e exporta o mapa em PNG.
 
 ## Atalhos
 
@@ -29,10 +29,10 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 
 ## Código
 
-- `src/DungeonPainter.Core`: geometria, peças, gerador e renderização (SkiaSharp).
-- `src/DungeonPainter.App`: aplicativo Windows Forms.
-- `src/DungeonPainter.Cli`: console.
-- `tests/DungeonPainter.Tests`: xUnit; rodam sem a arte.
+- `src/InkDungeon.Core`: geometria, peças, gerador e renderização (SkiaSharp).
+- `src/InkDungeon.App`: aplicativo Windows Forms.
+- `src/InkDungeon.Cli`: console.
+- `tests/InkDungeon.Tests`: xUnit; rodam sem a arte.
 
 ## Arte
 
