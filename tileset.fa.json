@@ -1,0 +1,27 @@
+// Tileset para a biblioteca em WebP da Forgotten Adventures (pasta "FA Studio").
+// Aqui só há caminhos: a arte continua na sua pasta. Ajuste "root" se guardar a biblioteca em outro lugar.
+// Uso pessoal apenas; não copie as imagens para o projeto.
+{
+  "root": "%MASMORRA_ART_DIR%/FA Library/assets/webp",
+  "pixelsPerCell": 200,
+  "tiles": {
+    // Wall: "image" é a rocha de fundo; straight, corner e cross são as paredes.
+    // straight vem deitada; corner liga a direita com a parte de baixo. O resto é rotação.
+    "Wall": {
+      "image": "!Core_Settlements/Textures/Stone_Floors/Smooth_Stone_Floor_Terrain_A_01.jpg",
+      "shade": 0.55,
+      "straight": "!Core_Settlements/Structures/Building/Walls_and_Curbs/Wall_Stone_G/Wall_Stone_Earthy_G_Straight_C_1x1.webp",
+      "corner": "!Core_Settlements/Structures/Building/Walls_and_Curbs/Wall_Stone_G/Wall_Stone_Earthy_G_Corner_C_1x1.webp",
+      "cross": "!Core_Settlements/Structures/Building/Walls_and_Curbs/Wall_Stone_G/Wall_Stone_Earthy_G_Joint_C_1x1.webp"
+    },
+    // Floor e Corridor: texturas que se repetem.
+    "Floor": { "image": "!Core_Settlements/Textures/Stone_Floors/Large_Flagstone_A_01.jpg" },
+    "Corridor": { "image": "!Core_Settlements/Textures/Stone_Floors/Cobblestone_A_01.jpg" },
+    // Objetos desenhados sobre o piso. A porta vem deitada e é girada conforme o corredor.
+    "Door": { "image": "!Core_Settlements/Structures/Building/Doors/Door_Wood_Dark_M_1x1.webp" },
+    "Entrance": { "image": "!Core_Settlements/Structures/Building/Stairs_and_Ladders/Stairs_Stone/Stairs_Stone_Earthy_C_1x1.webp" },
+    "Exit": { "image": "!Core_Settlements/Structures/Building/Doors/Trapdoors/Trapdoor_Metal_Gray_A1_Closed_1x1.webp" },
+    "Treasure": { "image": "!Core_Settlements/Decor/Storage/Chests/Treasure_Chests/Treasure_Chest_Wood_Ashen_A1_Coins_Gold_1x1.webp" },
+    "Trap": { "image": "!Core_Settlements/Clutter/Adventuring_Gear/Traps/Hunting_Trap_Metal_Gray_A1_1x1.webp" }
+  }
+}
