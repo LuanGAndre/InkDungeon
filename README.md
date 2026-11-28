@@ -27,13 +27,6 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 | Ctrl+G, Ctrl+E | Gerar mapa, exportar PNG |
 | F1 | Todos os atalhos |
 
-## Linha de comando
-
-```bash
-dotnet run --project src/DungeonPainter.Cli -- --seed 42 --tileset tileset.fa.json
-dotnet run --project src/DungeonPainter.Cli -- --help
-```
-
 ## Código
 
 - `src/DungeonPainter.Core`: geometria, peças, gerador e renderização (SkiaSharp).
