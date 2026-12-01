@@ -166,7 +166,8 @@ internal sealed class DecorRun
             Guarded(() => Lights(painter, theme));
         }
         _model = _mapModel;
-        if (!_furnishedHalls && Only is null) Guarded(Corridors);
+        // Na vila, o que é "corredor" é a rua: nada de tocha, teia nem entulho do lado de fora.
+        if (!_furnishedHalls && Only is null && Style != LayoutStyle.Village) Guarded(Corridors);
 
         var removed = KeepPlayable();
         var added = Commit();
@@ -265,6 +266,11 @@ internal sealed class DecorRun
             (DecorTheme.Kitchen, 6),
         ],
         LayoutStyle.Cave => [(DecorTheme.CaveLair, 55), (DecorTheme.FungalGrotto, 35), (DecorTheme.None, 10)],
+        LayoutStyle.Village =>
+        [
+            (DecorTheme.Bedroom, 40), (DecorTheme.Kitchen, 20), (DecorTheme.Storeroom, 12),
+            (DecorTheme.Quarters, 12), (DecorTheme.Tavern, 9), (DecorTheme.Library, 7),
+        ],
         _ =>
         [
             (DecorTheme.Storeroom, 20), (DecorTheme.Quarters, 20), (DecorTheme.Prison, 15), (DecorTheme.Armory, 10),
@@ -513,7 +519,7 @@ internal sealed class DecorRun
             LayoutStyle.Crypt => (0.15, 0.6),
             LayoutStyle.Temple => (0.72, 0.22),
             LayoutStyle.Fortress => (0.82, 0.14),
-            LayoutStyle.Building => (0.86, 0.14),
+            LayoutStyle.Building or LayoutStyle.Village => (0.86, 0.14),
             _ => (0.55, 0.3),
         };
         var roll = rng.NextDouble();

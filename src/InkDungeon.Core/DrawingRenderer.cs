@@ -101,6 +101,13 @@ public static class DrawingRenderer
             PaintGround(canvas, brush, floor, tileset?.ImageFor(Tile.Corridor), FlatCorridor, all);
             PaintGround(canvas, brush, rooms, tileset?.ImageFor(Tile.Floor), FlatFloor, all);
 
+            using (var streets = sketch.Streets())
+                if (!streets.IsEmpty)
+                {
+                    using var paved = Scaled(streets, scale);
+                    PaintGround(canvas, brush, paved, tileset?.StreetImage, FlatCorridor, all);
+                }
+
             var zones = ZonesOf(sketch, tileset is null ? null : o.Terrains);
             foreach (var zone in zones)
             {
@@ -325,6 +332,8 @@ public static class DrawingRenderer
 
         foreach (var loop in sketch.Map.Loops)
         {
+            if (sketch.IsOpenEdge(loop)) continue;
+
             var contour = loop.Select(v => v.ToSKPoint()).ToList();
             if (strip is not null)
             {

@@ -15,7 +15,7 @@ public class SketchGeneratorTests
         MapCatalog.Traps.Select(t => t.Name).Where(n => n != MapCatalog.CustomTrap).ToArray();
 
     private static readonly LayoutStyle[] Styles =
-        Enum.GetValues<LayoutStyle>().Where(s => s != LayoutStyle.Auto).ToArray();
+        Enum.GetValues<LayoutStyle>().Where(s => s is not (LayoutStyle.Auto or LayoutStyle.Village)).ToArray();
 
     // Armadilhas que não se atravessam (as mesmas que o gerador considera bloqueio).
     private static readonly HashSet<string> Blocking =

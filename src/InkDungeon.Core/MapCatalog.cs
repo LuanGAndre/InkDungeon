@@ -283,6 +283,11 @@ public static class MapCatalog
             Wall = "Pedra com argamassa", RoomFloor = "Paralelepípedos", CorridorFloor = "Pedrinhas",
             Background = "Telhado de palha", Door = "Madeira simples",
         }),
+        new("Vila", new MapStyle
+        {
+            Wall = "Madeira", WallColor = "Escura", RoomFloor = "Assoalho claro", CorridorFloor = "Grama",
+            Background = "Rocha escura", Door = "Madeira simples", Trap = "Alçapão de madeira",
+        }, LayoutStyle.Village),
         new("Jardim", new MapStyle
         {
             Wall = "Pedra com argamassa", RoomFloor = "Grama", CorridorFloor = "Pedrinhas", Background = "Musgo",
@@ -421,6 +426,8 @@ public static class MapCatalog
             artPaths: path => FullPath(path)!);
         // Sem o arquivo da água, o canal sai em cor chapada.
         if (style.Channel && FullPath(SewerWater) is { } water && File.Exists(water)) tileset.ChannelImage = water;
+        if (FullPath(Floors.First(f => f.Name == "Paralelepípedos").File) is { } paving && File.Exists(paving))
+            tileset.StreetImage = paving;
         return tileset;
     }
 

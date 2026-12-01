@@ -1,7 +1,7 @@
 namespace InkDungeon.Core.Generation;
 
 /// <summary>O formato do mapa. Auto é resolvido pelo aplicativo a partir do terreno.</summary>
-public enum LayoutStyle { Auto, Dungeon, Cave, Crypt, Temple, Fortress, Building, Ruins }
+public enum LayoutStyle { Auto, Dungeon, Cave, Crypt, Temple, Fortress, Building, Ruins, Village }
 
 public sealed record SketchGeneratorOptions
 {

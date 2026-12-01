@@ -23,10 +23,12 @@ internal static class CanvasPainter
     private static readonly SKColor GridLine = new(0, 0, 0, 34);
 
     private static readonly SKColor Water = new(92, 120, 96);
+    private static readonly SKColor Street = new(176, 170, 158);
 
     /// <summary>A cor de cada terreno marcado numa área.</summary>
     public static SKColor TerrainColor(string terrain) => terrain switch
     {
+        "Vila" => new(184, 196, 140),
         "Masmorra de pedra" => new(190, 182, 166),
         "Cripta de ardósia" => new(166, 176, 200),
         "Ruínas com musgo" => new(182, 196, 146),
@@ -74,6 +76,12 @@ internal static class CanvasPainter
                 canvas.DrawPath(rooms, fill);
             }
         }
+        using (var streets = sketch.Streets())
+            if (!streets.IsEmpty)
+            {
+                using var paving = new SKPaint { IsAntialias = true, Color = Street };
+                canvas.DrawPath(streets, paving);
+            }
         PaintTerrains(canvas, sketch);
         if (grid) PaintGrid(canvas, sketch, view.Scale);
 

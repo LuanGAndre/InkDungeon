@@ -54,6 +54,9 @@ public sealed class Tileset
     /// <summary>A textura da água do canal; null = sem canal ou sem a arte.</summary>
     internal string? ChannelImage { get; set; }
 
+    /// <summary>A textura das ruas de vila; null = sem a arte.</summary>
+    internal string? StreetImage { get; set; }
+
     private readonly Dictionary<Tile, string> _images;
 
     private Tileset(

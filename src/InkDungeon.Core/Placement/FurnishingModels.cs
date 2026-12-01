@@ -126,6 +126,14 @@ public static class FurnishingModels
             HallDecor = "city-banner", Main = [DecorTheme.Plaza, DecorTheme.Market],
             Rooms = [(DecorTheme.Market, 35), (DecorTheme.Plaza, 25), (DecorTheme.Garden, 25)],
         },
+        new("Vila", LayoutStyle.Village, "dentro das casas: quartos, cozinhas, depósitos e uma ou outra taverna")
+        {
+            Rooms =
+            [
+                (DecorTheme.Bedroom, 40), (DecorTheme.Kitchen, 20), (DecorTheme.Storeroom, 12),
+                (DecorTheme.Quarters, 12), (DecorTheme.Tavern, 9), (DecorTheme.Library, 7),
+            ],
+        },
         new("Jardim", LayoutStyle.Dungeon, "árvores, arbustos, flores, bancos e fonte nos maiores")
         {
             HallDecor = "foliage", Main = [DecorTheme.Garden], Rooms = [(DecorTheme.Garden, 1)],

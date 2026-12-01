@@ -19,6 +19,7 @@ internal static class MapFormats
         new("Templo", LayoutStyle.Temple, "Planta simétrica: vestíbulo, nave com colunas e santuário."),
         new("Fortaleza", LayoutStyle.Fortress, "Muralha com torres e pátio. Pede 30 x 30 quadrados ou mais."),
         new("Casa ou taverna", LayoutStyle.Building, "Um prédio de paredes finas, com salão, quartos e portas."),
+        new("Vila ou cidade", LayoutStyle.Village, "Ruas, praça e casas. Mapas maiores viram cidade. Pede 24 x 24 ou mais."),
         new("Ruínas", LayoutStyle.Ruins, "Uma masmorra com paredes desmoronadas e mais atalhos entre as salas."),
     ];
 

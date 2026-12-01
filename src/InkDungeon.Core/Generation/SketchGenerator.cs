@@ -15,6 +15,8 @@ public static class SketchGenerator
             throw new ArgumentException($"Largura e altura precisam ficar entre {FreeSketch.MinSide} e {FreeSketch.MaxSide}.");
 
         var style = Resolve(o);
+        // A vila é ao ar livre e não passa pelo arremate das masmorras.
+        if (style == LayoutStyle.Village) return VillageLayout.Build(o, seed);
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
             // Depois de várias falhas, cai na masmorra clássica, que sempre fecha.
@@ -41,6 +43,7 @@ public static class SketchGenerator
             LayoutStyle.Temple when small < 14 || large < 18 => LayoutStyle.Dungeon,
             LayoutStyle.Fortress when small < 30 => LayoutStyle.Building,
             LayoutStyle.Crypt when small < 14 => LayoutStyle.Dungeon,
+            LayoutStyle.Village when small < VillageLayout.MinSide => LayoutStyle.Building,
             _ => o.Style,
         };
     }

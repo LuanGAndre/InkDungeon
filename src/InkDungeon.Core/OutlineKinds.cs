@@ -20,7 +20,7 @@ internal sealed class OutlineKinds
         var starts = new List<Vec2>();
         var ends = new List<Vec2>();
         var kinds = new List<ContourCleanup.EdgeKind>();
-        foreach (var shape in shapes)
+        foreach (var shape in shapes.Where(s => s.Kind != ShapeKind.Street))
         {
             var kind = shape.Kind switch
             {
