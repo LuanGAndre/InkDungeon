@@ -26,6 +26,21 @@ public sealed partial class DecorPiece
 
     internal bool Solid => Definition?.Solid ?? false;
 
+    /// <summary>
+    /// O objeto com o que está à vista gravado nele: o lugar encostado, o giro e a imagem sorteada. Dali em
+    /// diante ele é "à mão": mover ou girar não o faz pular nem trocar de imagem.
+    /// </summary>
+    public SketchItem Pinned()
+    {
+        var item = Sources[0];
+        if (item.ByHand == true || Definition is not { Anchor: not DecorAnchor.CornerWeb }) return item;
+        return item with
+        {
+            X = Math.Round(Anchor.X, 3), Y = Math.Round(Anchor.Y, 3), Angle = Math.Round(FrameAngle, 2),
+            Variant = Chosen.Count > 0 && Chosen[0] >= 0 ? Chosen[0] : item.Variant, ByHand = true,
+        };
+    }
+
     internal override void Paint(PaintContext context, PieceLayer layer)
     {
         if (Buried) return;
@@ -54,6 +69,8 @@ internal static class DecorPainter
         var canvas = context.Canvas;
         canvas.Save();
         if (role.Flat) ClipToFloor(context, piece);
+        var item = piece.Sources.Count > 0 ? piece.Sources[0] : null;
+        var size = item?.Scaled ?? 1;
         for (var i = 0; i < role.Parts.Count; i++)
         {
             var chosen = i < piece.Chosen.Count ? piece.Chosen[i] : -1;
@@ -62,9 +79,10 @@ internal static class DecorPainter
             if (Resolve(context.Tileset!, role, part, chosen) is not var (art, file)) continue;
 
             var degrees = piece.FrameAngle + part.Turn + art.Turn + part.Angle;
-            var content = piece.Anchor + new Vec2(part.Dx, part.Dy).Rotate(piece.FrameAngle);
-            var center = content - (new Vec2(art.OffsetX, art.OffsetY) * part.Scale).Rotate(degrees);
-            Draw(context, file, center, degrees, part.Scale, part.Shadow && !role.Flat);
+            var scale = part.Scale * size;
+            var content = piece.Anchor + (new Vec2(part.Dx, part.Dy) * size).Rotate(piece.FrameAngle);
+            var center = content - (new Vec2(art.OffsetX, art.OffsetY) * scale).Rotate(degrees);
+            Draw(context, file, center, degrees, scale, part.Shadow && !role.Flat, item);
         }
         canvas.Restore();
     }
@@ -122,6 +140,8 @@ internal static class DecorPainter
 
     private static string? Search(Tileset tileset, string path)
     {
+        if (path.StartsWith(CustomArt.FileMark, StringComparison.Ordinal))
+            return File.Exists(path[CustomArt.FileMark.Length..]) ? path[CustomArt.FileMark.Length..] : null;
         if (tileset.ArtFile(path) is { } file) return file;
         var png = Path.ChangeExtension(path, ".png");
         if (tileset.ArtFile(png) is { } legacy) return legacy;
@@ -129,7 +149,7 @@ internal static class DecorPainter
     }
 
     private static void Draw(
-        PaintContext context, string file, Vec2 center, double degrees, double scale, bool shadow)
+        PaintContext context, string file, Vec2 center, double degrees, double scale, bool shadow, SketchItem? item)
     {
         var image = context.Brush.Image(file);
         var cell = context.Cell;
@@ -148,6 +168,13 @@ internal static class DecorPainter
             paint.ImageFilter = SKImageFilter.CreateDropShadow(
                 (float)offset.X, (float)offset.Y, blur, blur, ShadowColor);
         }
+        // A cor escolhida multiplica a da arte (o desenho e as sombras dela continuam).
+        using var tint = SKColor.TryParse(item?.Tint, out var color)
+            ? SKColorFilter.CreateBlendMode(color.WithAlpha(255), SKBlendMode.Modulate)
+            : null;
+        paint.ColorFilter = tint;
+        if (item?.Opacity is { } opacity && double.IsFinite(opacity))
+            paint.Color = SKColors.White.WithAlpha((byte)(255 * Math.Clamp(opacity, 0.1, 1)));
         var sampling = Math.Abs(scale - 1) < 1e-6
             ? new SKSamplingOptions(SKFilterMode.Linear)
             : new SKSamplingOptions(SKCubicResampler.Mitchell);

@@ -16,6 +16,7 @@ public sealed record TerrainArea(string Terrain, SKPath Outline, bool IsRoom);
 public sealed partial class FreeSketch
 {
     private readonly List<TerrainMark> _terrains = [];
+    private (SketchGeometry For, List<List<Vec2>> Rooms, List<List<Vec2>> Corridors)? _tidied;
 
     public IReadOnlyList<TerrainMark> Terrains => _terrains;
 
@@ -76,7 +77,10 @@ public sealed partial class FreeSketch
     private SKPath? AreaAt(double x, double y)
     {
         if (!IsFloor(x, y)) return null;
-        var loops = Contours.Tidied(IsRoom(x, y) ? Geometry.Rooms : Geometry.Corridors, 0.005, 0.01);
+        if (!ReferenceEquals(_tidied?.For, Geometry))
+            _tidied = (Geometry, Contours.Tidied(Geometry.Rooms, 0.005, 0.01).ToList(),
+                Contours.Tidied(Geometry.Corridors, 0.005, 0.01).ToList());
+        var loops = IsRoom(x, y) ? _tidied.Value.Rooms : _tidied.Value.Corridors;
         var at = new Vec2(x, y);
         // O menor contorno em volta do ponto é a borda de fora do pedaço dele.
         var outer = loops.Where(l => Geo.PointInPolygon(l, at)).MinBy(l => Math.Abs(Geo.SignedArea(l)));

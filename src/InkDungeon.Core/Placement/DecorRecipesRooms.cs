@@ -317,7 +317,7 @@ internal sealed partial class DecorRoomPainter
     public void Tavern()
     {
         DensityCap = 0.42;
-        var bar = Bar();
+        var bar = Bar() ?? FreeBar();
         Hearth(bar);
         // Cresce com o salão: um salão grande com meia dúzia de mesas parece fechado.
         var tables = Math.Clamp((int)(Area / 10), 1, 30);
@@ -370,6 +370,42 @@ internal sealed partial class DecorRoomPainter
                     BehindBar(corner, from, back, spot, lane);
                     return spot;
                 }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Numa sala sem canto reto (feita no dedo, oval), o balcão fica de frente para uma parede comprida, com o
+    /// corredor do taverneiro atrás: barris encostados e banquinhos do lado do salão.
+    /// </summary>
+    private DecorSpot? FreeBar()
+    {
+        const double lane = 1.15;
+        foreach (var id in new[] { "bar-counter-long", "bar-counter" })
+        {
+            var role = R(id);
+            var (thickness, length) = role.MaxSize;
+            foreach (var wall in LongWalls(length + 0.4)
+                         .OrderByDescending(w => Math.Min(MouthDistance(w.Middle), 5) + Rng.Uniform(0, 1)))
+            {
+                // O apoio de pé fica do lado do salão: vale um dos dois sentidos do comprimento.
+                var along = wall.Along.Perp.Dot(wall.Inward) > 0 ? wall.Along : -wall.Along;
+                var center = wall.At(wall.Length / 2) + wall.Inward * (WallHalf + lane + thickness / 2);
+                if ((-Vec2.FromAngle(DecorArranger.BackAngle(along))).Dot(wall.Inward) < 0.7) along = -along;
+                var spot = new DecorSpot(role, center, DecorArranger.BackAngle(along)) { Essential = true };
+                if (!Try(spot)) continue;
+
+                var cluster = Numbers.NewCluster();
+                for (var k = -1; k <= 1; k++)
+                    Try(new DecorSpot(R("barrel"), center - wall.Inward * (thickness / 2 + lane - 0.45) + along * (0.85 * k),
+                        Rng.Uniform(-180, 180)) { Cluster = cluster, WallClearance = 0.05, BoxTurn = along.AngleDeg });
+                var stools = Rng.Between(3, 4);
+                for (var k = 0; k < stools; k++)
+                    Try(new DecorSpot(R("stool"),
+                        center + wall.Inward * (thickness / 2 + 0.3) + along * (0.78 * (k - (stools - 1) / 2.0)),
+                        Rng.Uniform(-180, 180)) { WallClearance = 0.02, BoxTurn = along.AngleDeg });
+                return spot;
             }
         }
         return null;

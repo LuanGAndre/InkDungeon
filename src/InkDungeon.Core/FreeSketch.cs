@@ -49,13 +49,29 @@ public sealed record SketchShape(
 /// uma cerca contínua. Null em desenhos antigos.
 /// </param>
 /// <param name="Prop">Só em móveis (<see cref="Tile.Decor"/>): o papel do móvel.</param>
+/// <param name="Size">Só em móveis: o tamanho em relação ao natural (1,5 = 50% maior). Null = 1.</param>
+/// <param name="Tint">Só em móveis: a cor que tinge a arte, "#RRGGBB". Null = a da arte.</param>
+/// <param name="Opacity">Só em móveis: de 0,1 a 1. Null = opaco.</param>
+/// <param name="Variant">Só em móveis: qual das imagens do pincel usar. Null = sorteada pelo lugar.</param>
+/// <param name="ByHand">Movido ou ajustado à mão: o programa não o encosta nem o tira da frente.</param>
+/// <param name="Layer">A camada do objeto; null = a base, que não se esconde.</param>
 /// <param name="Draw">
 /// Só em armadilhas sorteadas: o número do sorteio, o mesmo no arraste todo. Null nas outras e em desenhos
 /// antigos.
 /// </param>
 public sealed record SketchItem(
     Tile Type, double X, double Y, string? TrapKind = null, double? Angle = null, int? Stroke = null,
-    string? Prop = null, int? Draw = null);
+    string? Prop = null, int? Draw = null,
+    double? Size = null, string? Tint = null, double? Opacity = null, int? Variant = null, bool? ByHand = null,
+    string? Layer = null)
+{
+    public const double MinSize = 0.25;
+    public const double MaxSize = 4;
+
+    /// <summary>O tamanho a usar: um arquivo estragado não faz uma peça sumir nem cobrir o mapa.</summary>
+    [JsonIgnore]
+    public double Scaled => Size is { } size && double.IsFinite(size) ? Math.Clamp(size, MinSize, MaxSize) : 1;
+}
 
 /// <summary>
 /// O chão resultante das formas, como contornos em células. Os defeitos de traços sobrepostos são
@@ -334,6 +350,19 @@ public sealed partial class FreeSketch
         return true;
     }
 
+    /// <summary>
+    /// Troca um objeto por outra versão dele (movido, girado, tingido), no mesmo lugar da ordem. False se
+    /// ele já não está no desenho ou se o novo lugar fica fora do mapa.
+    /// </summary>
+    public bool Replace(SketchItem old, SketchItem next)
+    {
+        var index = _items.FindIndex(i => ReferenceEquals(i, old));
+        if (index < 0 || !IsObject(next.Type) || !(next.X >= 0 && next.Y >= 0 && next.X <= Width && next.Y <= Height))
+            return false;
+        _items[index] = next;
+        return true;
+    }
+
     /// <summary>Um número novo para os objetos do próximo arraste.</summary>
     public int NextStroke() => (_items.Max(i => i.Stroke) ?? 0) + 1;
 
@@ -388,6 +417,7 @@ public sealed partial class FreeSketch
             : _items.Where(i => i.X < width - Border && i.Y < height - Border));
         copy._noDoors.AddRange(_noDoors.Where(n => n.X < width && n.Y < height));
         copy._terrains.AddRange(_terrains.Where(m => m.X < width && m.Y < height));
+        CopyExtras(copy);
         return copy;
     }
 
@@ -442,7 +472,14 @@ public sealed partial class FreeSketch
         string[]? Ground = null, string[]? Objects = null,
         List<StrokePoint>? NoDoors = null,
         int? Seed = null,
-        List<TerrainMark>? Terrains = null);
+        List<TerrainMark>? Terrains = null,
+        List<MapLabel>? Labels = null,
+        List<MapLight>? Lights = null,
+        List<string>? HiddenLayers = null,
+        MapLighting? Lighting = null,
+        bool? HexGrid = null,
+        List<string>? OtherFloors = null,
+        int? Floor = null);
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -453,9 +490,18 @@ public sealed partial class FreeSketch
     public string ToJson() => JsonSerializer.Serialize(
         new Document(
             2, Width, Height, _shapes, _items, NoDoors: _noDoors.Count > 0 ? _noDoors : null, Seed: Seed,
-            Terrains: _terrains.Count > 0 ? _terrains : null), Json);
+            Terrains: _terrains.Count > 0 ? _terrains : null,
+            Labels: _labels.Count > 0 ? _labels : null,
+            Lights: _lights.Count > 0 ? _lights : null,
+            HiddenLayers: _hiddenLayers.Count > 0 ? _hiddenLayers : null,
+            Lighting: Lighting == MapLighting.Off ? null : Lighting,
+            HexGrid: HexGrid ? true : null,
+            OtherFloors: _otherFloors.Count > 0 ? _otherFloors : null,
+            Floor: FloorIndex > 0 ? FloorIndex : null), Json);
 
-    public static FreeSketch FromJson(string json)
+    public static FreeSketch FromJson(string json) => FromJson(json, nested: false);
+
+    private static FreeSketch FromJson(string json, bool nested)
     {
         const string Invalid = "O arquivo não é um desenho de masmorra válido.";
         Document document;
@@ -490,6 +536,9 @@ public sealed partial class FreeSketch
 
         var sketch = new FreeSketch(document.Width, document.Height) { Seed = document.Seed };
         sketch._shapes.AddRange(document.Shapes);
+        sketch.LoadExtras(document.Labels, document.Lights, document.HiddenLayers, document.Lighting);
+        sketch.HexGrid = document.HexGrid == true;
+        if (!nested) sketch.LoadFloors(document.OtherFloors, document.Floor ?? 0);
         // Um arquivo estragado pode trazer objetos a quilômetros do mapa: ficam de fora, para não derrubar
         // um passo inteiro das peças. (NaN também não passa nas comparações.)
         bool OnMap(double x, double y) =>

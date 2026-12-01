@@ -1,8 +1,9 @@
 namespace InkDungeon.Core.Generation;
 
 /// <summary>
-/// Uma vila ou cidade ao ar livre: ruas, uma praça e casas viradas para a rua. O chão todo é de fora (piso de
-/// corredor) e cada casa é uma sala cercada de paredes finas com uma porta. As ruas são só pintura: não são
+/// Uma vila ou cidade ao ar livre: ruas, uma praça de feira, e casas viradas para a rua, encostadas umas nas outras
+/// em blocos, com jardins entre eles. O chão todo é de fora (piso de corredor); cada casa é cercada de paredes
+/// finas, tem o seu piso, uma porta para a rua e vários cômodos por dentro. As ruas são só pintura: não são
 /// chão à parte nem ganham parede. O tamanho do mapa decide quantas ruas há.
 /// </summary>
 /// <remarks>Não passa pelo arremate das masmorras: não há entrada, saída, baús nem armadilhas.</remarks>
@@ -17,6 +18,11 @@ internal static class VillageLayout
     // O traço da parede tem ponta quadrada, que entra 0,15 de cada lado no vão: sobra 1 quadrado de porta.
     private const double DoorGap = 1.3;
     private const double InnerPassage = 1.7;
+    private const double SmallestRoom = 3;
+
+    // Os pisos dos cômodos; null é o das casas do mapa.
+    private static readonly string?[] RoomFloors =
+        [null, null, "Assoalho escuro", "Espinha de peixe", "Ladrilhos quadrados", "Lajes cinzentas", "Pedrinhas"];
 
     private enum Side { North, East, South, West }
 
@@ -41,16 +47,17 @@ internal static class VillageLayout
         foreach (var x in down)
             streets.Add(new Street(Wander(rng, x, height, upright: true, mainAcross), x == mainDown ? MainStreet : SideStreet));
 
-        var plazaSide = small ? 0 : Math.Clamp(Math.Min(width, height) / 5, 7, 13);
+        var plazaSide = small ? 0 : Math.Clamp(Math.Min(width, height) / 4, 8, 18);
         var plaza = new CellRect(
             mainDown - plazaSide / 2, mainAcross - plazaSide / 2,
             mainDown - plazaSide / 2 + plazaSide, mainAcross - plazaSide / 2 + plazaSide);
 
         var houses = new List<House>();
+        var gardens = new List<CellRect>();
         var size = Math.Clamp(o.AreaSize, 6, 14);
         foreach (var (top, bottom, roadAbove, roadBelow) in Bands(across, height))
             foreach (var (left, right, _, _) in Bands(down, width))
-                Fill(rng, houses, new CellRect(left, top, right, bottom), roadAbove, roadBelow, plaza, size);
+                Fill(rng, houses, gardens, new CellRect(left, top, right, bottom), roadAbove, roadBelow, plaza, size);
 
         var sketch = new FreeSketch(width, height);
         sketch.Add(new SketchShape(
@@ -64,11 +71,14 @@ internal static class VillageLayout
 
         var layout = new Layout { Width = width, Height = height, Style = LayoutStyle.Village };
         var doors = new List<SketchItem>();
+        var floors = new List<(Vec2 At, string? Floor)>();
         foreach (var house in houses)
         {
             sketch.Add(new SketchShape(ShapeKind.Room, house.Outline, Exact: true));
             sketch.Add(new SketchShape(ShapeKind.Wall, Around(house), WallThickness, Exact: true));
-            Divide(rng, sketch, house);
+            var rooms = Divide(rng, sketch, house);
+            // Um piso por casa: os cômodos se ligam pelas passagens e são uma área só.
+            floors.Add((rooms[0], RoomFloors[rng.Next(RoomFloors.Length)]));
             var room = layout.AddRoom(RoomRole.Normal, house.Bounds);
             room.Parts.Add(house.Outline.Select(p => new Vec2(p.X, p.Y)).ToArray());
             doors.Add(new SketchItem(Tile.Door, house.Door.X, house.Door.Y));
@@ -80,8 +90,14 @@ internal static class VillageLayout
         if (o.Furnish && houses.Count > 0)
         {
             Furnisher.Furnish(sketch, seed, o.Furnishing ?? FurnishingModels.Named("Vila"));
-            Decorate(GenRng.Stream(seed, "vila-ar-livre", 0), sketch, houses, streets, plaza);
+            Decorate(GenRng.Stream(seed, "vila-ar-livre", 0), sketch, houses, gardens, streets, plaza);
         }
+
+        // Depois de mobiliar: o terreno só de piso não muda os móveis.
+        foreach (var (at, floor) in floors)
+            if (floor is not null)
+                sketch.SetTerrain(at.X, at.Y, MapCatalog.FloorPrefix + floor);
+        sketch.Lighting = new MapLighting(SunAngle: 45, ShadowLength: 1.2);
 
         return new GeneratedMap
         {
@@ -128,7 +144,8 @@ internal static class VillageLayout
 
     /// <summary>Enche um quarteirão com uma ou duas fileiras de casas, cada uma de frente para a sua rua.</summary>
     private static void Fill(
-        GenRng rng, List<House> houses, CellRect block, bool roadAbove, bool roadBelow, CellRect plaza, int size)
+        GenRng rng, List<House> houses, List<CellRect> gardens, CellRect block, bool roadAbove, bool roadBelow,
+        CellRect plaza, int size)
     {
         const int Smallest = 5;
         if (block.W < Smallest || block.H < Smallest) return;
@@ -148,8 +165,10 @@ internal static class VillageLayout
             var x = block.X0;
             while (block.X1 - x >= Smallest)
             {
-                var w = Math.Min(rng.Between(Math.Max(Smallest, size - 4), size), block.X1 - x);
-                var d = Math.Min(rng.Between(Math.Max(Smallest, size - 5), size - 2), room);
+                var w = Math.Min(rng.Between(Math.Max(Smallest, size - 4), size - 1), block.X1 - x);
+                var d = Math.Min(rng.Between(Math.Max(Smallest, size - 2), size + 1), room);
+                // A sobra em que não caberia outra casa fica com esta.
+                if (block.X1 - (x + w) < Smallest) w = Math.Max(w, Math.Min(block.X1 - x, size + 1));
                 // Encostada na rua: o quintal fica no fundo.
                 var y = front == Side.South ? top + room - d : top;
                 var bounds = new CellRect(x, y, x + w, y + d);
@@ -158,8 +177,11 @@ internal static class VillageLayout
                     x++;
                     continue;
                 }
-                houses.Add(Shape(rng, bounds, front));
-                x += w + rng.Between(1, 2);
+                // Um lote de vez em quando fica sem casa: é um jardim. A primeira casa nunca vira jardim.
+                if (houses.Count > 1 && w >= 5 && rng.Chance(0.15)) gardens.Add(bounds);
+                else houses.Add(Shape(rng, bounds, front));
+                // Quase sempre a próxima encosta nesta, formando um bloco; senão sobra um beco ou um pátio.
+                x += w + (rng.Chance(0.7) ? 0 : rng.Between(2, 3));
             }
         }
     }
@@ -209,24 +231,81 @@ internal static class VillageLayout
         return points;
     }
 
-    /// <summary>Casa grande ganha uma parede por dentro, com passagem: dois cômodos.</summary>
-    private static void Divide(GenRng rng, FreeSketch sketch, House house)
+    /// <summary>
+    /// Reparte a casa em cômodos: paredes por dentro, cada uma com uma passagem. Uma parede nunca começa na
+    /// passagem de outra nem em cima da porta da rua.
+    /// </summary>
+    /// <returns>Um ponto no meio de cada cômodo.</returns>
+    private static List<Vec2> Divide(GenRng rng, FreeSketch sketch, House house)
     {
         var b = house.Bounds;
-        if (house.Outline.Count != 4 || b.W < 8 || b.H < 5 || !rng.Chance(0.6)) return;
+        var middles = new List<Vec2>();
+        var passages = new List<(bool Upright, double Line, double From)>();
+        if (house.Outline.Count != 4)
+        {
+            // Casa em "L" fica inteira.
+            middles.Add(house.Front == Side.North ? new Vec2(b.Cx, b.Y0 + 1) : new Vec2(b.Cx, b.Y1 - 1));
+            return middles;
+        }
+        Split(b.X0, b.Y0, b.X1, b.Y1, 0);
+        return middles;
 
-        // Em pé, num dos lados da porta, para a parede não parar no meio dela.
-        var x = house.Door.X < b.Cx ? b.X0 + b.W * 0.62 : b.X0 + b.W * 0.38;
-        if (Math.Abs(x - house.Door.X) < 1.6) return;
-        var gap = rng.Uniform(b.Y0 + 1, b.Y1 - 1 - InnerPassage);
-        sketch.Add(new SketchShape(ShapeKind.Wall, [new(x, b.Y0), new(x, gap)], WallThickness, Exact: true));
-        sketch.Add(new SketchShape(ShapeKind.Wall, [new(x, gap + InnerPassage), new(x, b.Y1)], WallThickness, Exact: true));
+        void Split(double x0, double y0, double x1, double y1, int depth)
+        {
+            double w = x1 - x0, h = y1 - y0;
+            if (depth < 3 && w * h >= 30 && rng.Chance(depth == 0 ? 0.9 : 0.7))
+            {
+                for (var tries = 0; tries < 6; tries++)
+                {
+                    var upright = tries < 3 ? w >= h : w < h; // primeiro atravessando o lado mais comprido
+                    var (low, high) = upright ? (x0, x1) : (y0, y1);
+                    var (start, end) = upright ? (y0, y1) : (x0, x1);
+                    if (high - low < SmallestRoom * 2 || end - start < InnerPassage + 1.4) continue;
+                    var line = Math.Round(rng.Uniform(low + SmallestRoom, high - SmallestRoom) * 2) / 2;
+                    if (!Clear(upright, line, start, end)) continue;
+
+                    var gap = rng.Uniform(start + 0.6, end - 0.6 - InnerPassage);
+                    Wall(upright, line, start, gap);
+                    Wall(upright, line, gap + InnerPassage, end);
+                    passages.Add((upright, line, gap));
+                    if (upright)
+                    {
+                        Split(x0, y0, line, y1, depth + 1);
+                        Split(line, y0, x1, y1, depth + 1);
+                    }
+                    else
+                    {
+                        Split(x0, y0, x1, line, depth + 1);
+                        Split(x0, line, x1, y1, depth + 1);
+                    }
+                    return;
+                }
+            }
+            middles.Add(new Vec2((x0 + x1) / 2, (y0 + y1) / 2));
+        }
+
+        bool Clear(bool upright, double line, double start, double end)
+        {
+            // As pontas da parede nova não caem numa passagem já aberta.
+            if (passages.Any(p => p.Upright != upright && line > p.From - 0.4 && line < p.From + InnerPassage + 0.4 &&
+                                  (Math.Abs(p.Line - start) < 0.01 || Math.Abs(p.Line - end) < 0.01)))
+                return false;
+            var door = house.Door;
+            if (upright) return !(Math.Abs(line - door.X) < 1.6 && door.Y >= start - 0.01 && door.Y <= end + 0.01);
+            return !(Math.Abs(line - door.Y) < 2 && door.X >= start && door.X <= end);
+        }
+
+        void Wall(bool upright, double line, double from, double to) => sketch.Add(new SketchShape(
+            ShapeKind.Wall,
+            upright ? [new(line, from), new(line, to)] : [new(from, line), new(to, line)],
+            WallThickness, Exact: true));
     }
 
     // ---------- Ao ar livre ----------
 
     private static void Decorate(
-        GenRng rng, FreeSketch sketch, List<House> houses, List<Street> streets, CellRect plaza)
+        GenRng rng, FreeSketch sketch, List<House> houses, List<CellRect> gardens, List<Street> streets,
+        CellRect plaza)
     {
         var taken = new List<(Vec2 At, double Reach)>();
 
@@ -251,10 +330,19 @@ internal static class VillageLayout
         // A praça: a fonte no meio, barracas e bancos em volta.
         var middle = plaza.Center;
         var ring = plaza.W / 2.0 - 1.2;
-        foreach (var (dx, dy) in plaza.Area > 0 ? [(-1, -1), (1, -1), (1, 1), (-1, 1)] : Array.Empty<(int, int)>())
+        // As barracas em fileira pelos quatro lados, deixando livre o meio de cada lado (é por onde a rua chega).
+        for (var along = -ring; plaza.Area > 0 && along <= ring + 0.01; along += ring * 2 / Math.Max(2, (int)(ring * 2 / 2.4)))
         {
-            var corner = middle + new Vec2(dx * ring, dy * ring);
-            Put(rng.Chance(0.75) ? "market-stall" : "market-cart", corner, 1.3, rng.Chance(0.5) ? 0 : 90);
+            if (Math.Abs(along) < 2) continue;
+            foreach (var (at, angle) in new[]
+                     {
+                         (new Vec2(along, -ring), 0.0), (new Vec2(along, ring), 180.0),
+                         (new Vec2(-ring, along), 270.0), (new Vec2(ring, along), 90.0),
+                     })
+            {
+                if (taken.Any(t => Vec2.Distance(middle + at, t.At) < 2.1)) continue;
+                Put(rng.Chance(0.85) ? "market-stall" : "market-cart", middle + at, 1.1, angle);
+            }
         }
         if (plaza.Area > 0)
         {
@@ -262,6 +350,20 @@ internal static class VillageLayout
             Put("bench-park", middle + new Vec2(0, -ring), 0.8);
             Put("bench-park", middle + new Vec2(0, ring), 0.8, 180);
             Put("notice-board", middle + new Vec2(-ring, 0), 0.8, 90);
+        }
+
+        // Os jardins: uma árvore, um banco e flores em volta.
+        foreach (var garden in gardens)
+        {
+            var center = garden.Center;
+            Put("tree", center, 1.4, rng.Uniform(-180, 180));
+            for (var k = 0; k < garden.Area / 4; k++)
+            {
+                var at = new Vec2(
+                    rng.Uniform(garden.X0 + 0.5, garden.X1 - 0.5), rng.Uniform(garden.Y0 + 0.5, garden.Y1 - 0.5));
+                if (!Free(at, 0.45, -1)) continue;
+                Put(k % 5 == 0 ? "bush" : k % 2 == 0 ? "flowers" : "grass-tuft", at, 0.45, rng.Uniform(-180, 180));
+            }
         }
 
         // Postes na beira das ruas, alternando o lado.

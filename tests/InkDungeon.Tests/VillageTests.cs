@@ -34,7 +34,7 @@ public sealed class VillageTests
 
     [Theory]
     [InlineData(24, 24, 1)]
-    [InlineData(46, 36, 8)]
+    [InlineData(46, 36, 7)] // casas maiores, com vários cômodos, e um ou outro jardim
     [InlineData(90, 70, 30)]
     public void TodaCasaTemPortaMoveisEDaParaARua(int width, int height, int atLeast)
     {

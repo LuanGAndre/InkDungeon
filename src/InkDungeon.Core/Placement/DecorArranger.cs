@@ -26,8 +26,10 @@ internal static class DecorArranger
     {
         var arranged = context.Unclaimed(Tile.Decor).Select(item => Piece(context, item)).ToList();
         if (arranged.Count == 0) return;
+        // O que foi ajustado à mão fica onde a pessoa pôs, mesmo por cima de outra coisa.
+        var byHand = arranged.Where(p => p.Sources[0].ByHand == true).ToList();
         // Quem ficou debaixo de algo novo (ou da parede que mudou) sai da frente.
-        foreach (var piece in new DecorGiveWay(context).Apply(arranged))
+        foreach (var piece in new DecorGiveWay(context).Apply(arranged.Except(byHand).ToList()).Concat(byHand))
         {
             context.Add(piece);
             if (piece.Solid && !piece.Buried)
@@ -52,11 +54,13 @@ internal static class DecorArranger
 
         var variants = Variants(role, context.Options.Seed, item);
         var (width, height) = Footprint(role, variants);
+        (width, height) = (width * item.Scaled, height * item.Scaled);
         var angle = item.Angle ?? DefaultAngle(context, role, at);
 
         // Quem ficou um pouco na rocha volta para o chão; quem está fundo demais não é pintado.
         var buried = false;
-        if (!context.Map.IsFloor(at))
+        var byHand = item.ByHand == true;
+        if (!byHand && !context.Map.IsFloor(at))
         {
             if (context.Map.MoveOntoFloor(at, 0.05, RescueReach) is { } back) at = back;
             else buried = true;
@@ -65,7 +69,11 @@ internal static class DecorArranger
         if (role.Anchor == DecorAnchor.CornerWeb)
             return Web(context, item, role, variants, at, angle, buried);
 
-        if (!buried && role.Anchor is DecorAnchor.Wall or DecorAnchor.WallMount)
+        if (byHand)
+        {
+            // nada: o lugar e o giro são os da pessoa
+        }
+        else if (!buried && role.Anchor is DecorAnchor.Wall or DecorAnchor.WallMount)
             SnapToWall(context, role, height, ref at, ref angle);
         else if (!buried && role.Solid && !context.Map.RectOnFloor(at, width * 0.7, height * 0.7, angle) &&
                  context.Map.MoveOntoFloor(at, Math.Min(width, height) * 0.4, RescueReach * 0.75) is { } inside)
@@ -101,6 +109,9 @@ internal static class DecorArranger
             }
             chosen[i] = (int)(PlacementContext.StableHash(seed, key, salt) % (ulong)part.Art.Count);
         }
+        // A imagem escolhida à mão vale na camada principal.
+        if (item.Variant is { } pick && chosen.Length > 0 && chosen[0] >= 0)
+            chosen[0] = ((pick % role.Parts[0].Art.Count) + role.Parts[0].Art.Count) % role.Parts[0].Art.Count;
         return chosen;
     }
 

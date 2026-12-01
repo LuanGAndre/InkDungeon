@@ -42,7 +42,7 @@ internal sealed class PlacementContext
         Sketch = sketch;
         Options = options;
         Map = sketch.Map;
-        Items = sketch.Items.ToList();
+        Items = sketch.VisibleItems.ToList(); // uma camada escondida não existe para as peças
         Strokes = StrokeKeys(Items);
         Traps = ResolveTraps();
     }

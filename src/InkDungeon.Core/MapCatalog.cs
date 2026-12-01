@@ -74,6 +74,9 @@ public sealed record TerrainPreset(string Name, MapStyle Style, LayoutStyle Layo
 /// </summary>
 public static class MapCatalog
 {
+    /// <summary>Quantas imagens um pincel de peça tem para sortear (ou escolher).</summary>
+    public static int ImageCount(string? prop) => DecorCatalog.Find(prop)?.Parts is [var first, ..] ? first.Art.Count : 0;
+
     /// <summary>Os pincéis de planta.</summary>
     public static IReadOnlyList<PropBrush> PlantBrushes => DecorCatalog.PlantBrushes;
 
@@ -357,6 +360,24 @@ public static class MapCatalog
                 StripOnly: true));
         }
         return found;
+    }
+
+    /// <summary>Um terreno de área que troca só o piso: o prefixo e o nome de um de <see cref="Floors"/>.</summary>
+    public const string FloorPrefix = "Piso: ";
+
+    public static bool IsFloorOnly(string terrain) => terrain.StartsWith(FloorPrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// O visual de uma área com terreno próprio: o de um terreno pronto ou, num que só troca o piso, o do mapa
+    /// com aquele piso. Null num nome que o catálogo não conhece.
+    /// </summary>
+    public static MapStyle? TerrainStyle(string terrain, MapStyle map)
+    {
+        if (!IsFloorOnly(terrain)) return Presets.FirstOrDefault(p => p.Name == terrain)?.Style;
+        var floor = terrain[FloorPrefix.Length..];
+        return Floors.Any(f => f.Name == floor)
+            ? map with { RoomFloor = floor, CorridorFloor = floor, Channel = false }
+            : null;
     }
 
     /// <summary>Monta o tileset das escolhas feitas.</summary>

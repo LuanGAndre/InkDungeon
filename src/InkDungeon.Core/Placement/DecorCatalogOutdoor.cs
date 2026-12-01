@@ -78,6 +78,20 @@ internal static partial class DecorCatalog
             A("1|Vehicles/Carts_and_Wagons/Filled/Cart_Wood_Dark_Filled_A2_2x3.webp", 1.66, 2.96)])
             { Scale = 0.85, Shadow = true }, solid: true);
         yield return Role("market-stall", "Barraca de feira", DecorShape.Box, new DecorPart([
+            A("1|Structures/Shelters/Awnings/Awning_Cloths/Striped/Tarp_Awning_Cloth_Blue_Striped_A1_2x2.webp",
+                1.02, 1.28, 0, -0.005),
+            A("1|Structures/Shelters/Awnings/Awning_Cloths/Striped/Tarp_Awning_Cloth_Green_Striped_A1_2x2.webp",
+                1.02, 1.28, 0, -0.005),
+            A("1|Structures/Shelters/Awnings/Awning_Cloths/Striped/Tarp_Awning_Cloth_Orange_Striped_A1_2x2.webp",
+                1.02, 1.28, 0, -0.005),
+            A("1|Structures/Shelters/Awnings/Awning_Cloths/Striped/Tarp_Awning_Cloth_Purple_Striped_A1_2x2.webp",
+                1.02, 1.28, 0, -0.005),
+            A("1|Structures/Shelters/Awnings/Awning_Cloths/Striped/Tarp_Awning_Cloth_White_Striped_A1_2x2.webp",
+                1.02, 1.28, 0, -0.005),
+            A("1|Structures/Shelters/Awnings/Awning_Cloths/Striped/Tarp_Awning_Cloth_Beige_Striped_A1_2x2.webp",
+                1.02, 1.28, 0, -0.005),
+            A("1|Structures/Shelters/Awnings/Awning_Cloths/Striped/Tarp_Awning_Cloth_Black_Striped_A1_2x2.webp",
+                1.02, 1.28, 0, -0.005),
             A("1|Structures/Shelters/Awnings/Awning_Cloths/Striped/Tarp_Awning_Cloth_Red_Striped_A1_2x2.webp",
                 1.02, 1.28, 0, -0.005),
             A("1|Structures/Shelters/Awnings/Tarp_Awning_Assembled_Metal_Brass_Beige_A1_2x2.webp",

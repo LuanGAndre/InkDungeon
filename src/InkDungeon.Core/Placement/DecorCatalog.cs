@@ -148,7 +148,10 @@ internal static partial class DecorCatalog
 
     public static IReadOnlyCollection<DecorRole> All => ById.Values;
 
-    public static DecorRole? Find(string? id) => id is null ? null : ById.GetValueOrDefault(id);
+    public static DecorRole? Find(string? id) =>
+        id is null ? null
+        : id.StartsWith(CustomArt.Prefix, StringComparison.Ordinal) ? CustomArt.Role(id)
+        : ById.GetValueOrDefault(id);
 
     public static DecorRole Get(string id) => ById[id];
 

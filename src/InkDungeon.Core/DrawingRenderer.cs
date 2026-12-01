@@ -118,15 +118,20 @@ public static class DrawingRenderer
             }
             PaintChannels(canvas, brush, geometry, tileset, zones, scale, all);
 
-            if (tileset?.ShowGrid ?? true) PaintGrid(canvas, floor, sketch, size, tileset is null);
+            if (sketch.HexGrid) PaintHexes(canvas, floor, sketch, size, tileset is null);
+            else if (tileset?.ShowGrid ?? true) PaintGrid(canvas, floor, sketch, size, tileset is null);
+            LightPainter.WallShadows(canvas, sketch, floor, size);
             PaintPieces(layout, pieces, underWalls: true);
-            PaintZonedWalls(canvas, brush, sketch, tileset, zones, size);
+            PaintZonedWalls(
+                canvas, brush, sketch, tileset, zones.Where(z => !MapCatalog.IsFloorOnly(z.Area.Terrain)).ToList(), size);
             foreach (var zone in zones)
             {
                 zone.Area.Outline.Dispose();
                 zone.Reach.Dispose();
             }
             PaintPieces(layout, pieces, underWalls: false);
+            LightPainter.Light(canvas, sketch, layout, size);
+            LightPainter.Labels(canvas, sketch, size);
             missing.AddRange(pieces.Missing);
         }
 
@@ -212,6 +217,28 @@ public static class DrawingRenderer
             canvas.DrawRect(SKRect.Create(x * size - 1, 0, 1, sketch.Height * size), paint);
         for (var y = 1; y < sketch.Height; y++)
             canvas.DrawRect(SKRect.Create(0, y * size - 1, sketch.Width * size, 1), paint);
+        canvas.Restore();
+    }
+
+    private static void PaintHexes(SKCanvas canvas, SKPath floor, FreeSketch sketch, int size, bool flat)
+    {
+        using var builder = new SKPathBuilder();
+        foreach (var hex in HexGridShape.Cells(sketch.Width, sketch.Height))
+        {
+            builder.MoveTo((float)(hex[0].X * size), (float)(hex[0].Y * size));
+            foreach (var corner in hex.Skip(1)) builder.LineTo((float)(corner.X * size), (float)(corner.Y * size));
+            builder.Close();
+        }
+        using var path = builder.Detach();
+
+        canvas.Save();
+        canvas.ClipPath(floor, SKClipOperation.Intersect, antialias: false);
+        using var paint = new SKPaint
+        {
+            Style = SKPaintStyle.Stroke, StrokeWidth = 1, IsAntialias = true,
+            Color = flat ? new SKColor(168, 157, 136) : new SKColor(0, 0, 0, 90),
+        };
+        canvas.DrawPath(path, paint);
         canvas.Restore();
     }
 

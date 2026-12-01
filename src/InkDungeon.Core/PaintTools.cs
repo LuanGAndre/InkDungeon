@@ -21,6 +21,29 @@ public sealed partial class FreeSketch
     }
 
     /// <summary>
+    /// Calça uma rua por onde o traço passou. A rua é pintura sobre o chão de fora (o de corredor); num
+    /// desenho vazio, o mapa inteiro vira esse chão. False se o traço não passou por ele.
+    /// </summary>
+    public bool PaintStreet(IReadOnlyList<StrokePoint> stroke, double width)
+    {
+        if (stroke.Count == 0) return false;
+        var points = stroke.Count > 2 ? StrokeRecognizer.Simplify(stroke, PaintTolerance) : stroke;
+        var empty = _shapes.Count == 0;
+        if (!empty && !Outdoors(stroke)) return false;
+
+        if (empty)
+            Add(new SketchShape(
+                ShapeKind.CorridorArea,
+                [new(Border, Border), new(Width - Border, Border), new(Width - Border, Height - Border), new(Border, Height - Border)],
+                Exact: true));
+        Add(new SketchShape(ShapeKind.Street, points.ToList(), width, Exact: true, Brush: true));
+        return true;
+
+        bool Outdoors(IReadOnlyList<StrokePoint> along) =>
+            along.Any(p => IsFloor(p.X, p.Y) && !IsRoom(p.X, p.Y));
+    }
+
+    /// <summary>
     /// O contorno de um quadrado ou círculo arrastado de um canto ao outro; <paramref name="free"/> deixa os
     /// lados diferentes (retângulo ou oval). Vazio quando é pequeno demais.
     /// </summary>
