@@ -62,6 +62,8 @@ public enum FlatRole
     Exit,
     Decor,
     DecorShade,
+    Plant,
+    PlantShade,
 
     /// <summary>O escuro de um buraco.</summary>
     Hole,

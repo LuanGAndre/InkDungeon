@@ -12,6 +12,15 @@ internal static class DecorShapes
     public static IReadOnlyList<FlatPart> Build(
         DecorRole role, Vec2 center, double width, double height, double angle)
     {
+        var parts = Plain(role, center, width, height, angle);
+        return !role.Green
+            ? parts
+            : parts.Select(p => p with { Role = p.Role == Dark ? FlatRole.PlantShade : FlatRole.Plant }).ToList();
+    }
+
+    private static IReadOnlyList<FlatPart> Plain(
+        DecorRole role, Vec2 center, double width, double height, double angle)
+    {
         var f = new Frame(center, angle);
         double w = width, h = height, small = Math.Min(w, h);
         return role.Shape switch

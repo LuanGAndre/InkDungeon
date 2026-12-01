@@ -11,6 +11,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Nomes de arquivo e medidas das pecas do acervo; nenhuma arte. -->
+    <EmbeddedResource Include="Placement\Acervo.tsv" LogicalName="InkDungeon.Core.Acervo.tsv" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Os testes conferem a malha das paredes e se a limpeza não desistiu. -->
     <InternalsVisibleTo Include="InkDungeon.Tests" />
   </ItemGroup>

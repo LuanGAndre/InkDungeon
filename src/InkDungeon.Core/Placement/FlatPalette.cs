@@ -22,6 +22,8 @@ public static class FlatPalette
     public static readonly SKColor Exit = new(40, 90, 220);
     public static readonly SKColor Decor = new(150, 130, 140);
     public static readonly SKColor DecorShade = new(108, 90, 100);
+    public static readonly SKColor Plant = new(92, 150, 62);
+    public static readonly SKColor PlantShade = new(58, 104, 42);
     public static readonly SKColor Hole = new(26, 20, 22);
     public static readonly SKColor RandomTrap = new(190, 24, 110);
 
@@ -75,6 +77,8 @@ public static class FlatPalette
         FlatRole.Exit => Exit,
         FlatRole.Decor => Decor,
         FlatRole.DecorShade => DecorShade,
+        FlatRole.Plant => Plant,
+        FlatRole.PlantShade => PlantShade,
         FlatRole.Hole => Hole,
         _ => RandomTrap,
     };

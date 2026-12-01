@@ -93,7 +93,7 @@ internal sealed class DecorRole
     public DecorRole In(PieceLayer layer) => new()
     {
         Id = Id, Name = Name, Parts = Parts, Anchor = Anchor, Layer = layer, Solid = Solid, Overlap = Overlap,
-        Shape = Shape, Recolor = Recolor,
+        Shape = Shape, Recolor = Recolor, Green = Green,
     };
 
     /// <summary>Quanto as costas entram na parede, além da face de dentro (quadrados).</summary>
@@ -103,6 +103,9 @@ internal sealed class DecorRole
 
     /// <summary>Pedra "Earthy" troca para a cor da parede quando existe o arquivo.</summary>
     public bool Recolor { get; init; }
+
+    /// <summary>Planta: nas cores chapadas sai em verde.</summary>
+    public bool Green { get; init; }
 
     /// <summary>Arte rente ao chão: aparece em baixo das paredes.</summary>
     public bool Flat => Layer == PieceLayer.Decal;
@@ -141,7 +144,7 @@ internal static partial class DecorCatalog
         Id = "", Name = "Móvel", Parts = [], Solid = false,
     };
 
-    private static readonly Dictionary<string, DecorRole> ById = Build().ToDictionary(r => r.Id, StringComparer.Ordinal);
+    private static readonly Dictionary<string, DecorRole> ById = Build().Concat(Outdoor()).Concat(Batch1()).Concat(Batch2()).Concat(Batch3()).Concat(Batch4()).Concat(Batch5()).Concat(Acervo()).ToDictionary(r => r.Id, StringComparer.Ordinal);
 
     public static IReadOnlyCollection<DecorRole> All => ById.Values;
 

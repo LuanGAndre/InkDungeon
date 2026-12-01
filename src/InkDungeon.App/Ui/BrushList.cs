@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 
 namespace InkDungeon.App;
 
@@ -9,7 +10,9 @@ namespace InkDungeon.App;
 internal sealed class BrushList : ListView
 {
     /// <summary>Um pincel que não é um tipo de armadilha; <paramref name="Tool"/> Trap é a sorteada.</summary>
-    internal sealed record ToolBrush(string GroupId, string GroupName, SketchTool Tool, string Text, Color Color);
+    /// <param name="Prop">Nos pincéis de planta e de cidade (<paramref name="Tool"/> Prop): o que põem.</param>
+    internal sealed record ToolBrush(
+        string GroupId, string GroupName, SketchTool Tool, string Text, Color Color, string? Prop = null);
 
     private const int SwatchSide = 14; // lógico
     private static readonly Color ActiveBack = Theme.AccentSoft;
@@ -19,6 +22,8 @@ internal sealed class BrushList : ListView
     private Font? _bold;
     private bool _syncing;
     private readonly Dictionary<string, Color> _colors = [];
+    private readonly List<(ListViewItem Item, ListViewGroup Group)> _all;
+    private string[]? _collapsedBeforeSearch; // null = sem busca
 
     public BrushList(IReadOnlyList<string> kinds, bool checkable = false, IReadOnlyList<ToolBrush>? tools = null)
     {
@@ -40,11 +45,11 @@ internal sealed class BrushList : ListView
                 {
                     CollapsedState = ListViewGroupCollapsedState.Expanded,
                 });
-            var key = KeyOf(brush.Tool);
+            var key = KeyOf(brush.Tool, brush.Prop);
             _colors[key] = brush.Color;
             Items.Add(new ListViewItem(brush.Text)
             {
-                Name = key, Tag = brush.Tool, Group = header, ImageKey = key,
+                Name = key, Tag = brush.Prop is null ? brush.Tool : brush, Group = header, ImageKey = key,
                 ToolTipText = ToolTexts.Tip(brush.Tool, null),
             });
         }
@@ -67,11 +72,11 @@ internal sealed class BrushList : ListView
                 });
             }
         }
+        _all = Items.Cast<ListViewItem>().Select(i => (i, i.Group!)).ToList();
         ItemSelectionChanged += (_, e) =>
         {
             if (_syncing || CheckBoxes || !e.IsSelected) return;
-            if (e.Item!.Tag is SketchTool tool) ToolChosen?.Invoke(this, tool);
-            else BrushChosen?.Invoke(this, (string)e.Item.Tag!);
+            Choose(e.Item!);
         };
     }
 
@@ -79,13 +84,24 @@ internal sealed class BrushList : ListView
 
     public event EventHandler<SketchTool>? ToolChosen;
 
-    private static string KeyOf(SketchTool tool) => "ferramenta:" + tool;
+    /// <summary>Um pincel de planta ou de cidade.</summary>
+    public event EventHandler<string>? PropChosen;
+
+    private void Choose(ListViewItem item)
+    {
+        if (item.Tag is SketchTool tool) ToolChosen?.Invoke(this, tool);
+        else if (item.Tag is ToolBrush brush) PropChosen?.Invoke(this, brush.Prop!);
+        else BrushChosen?.Invoke(this, (string)item.Tag!);
+    }
+
+    private static string KeyOf(SketchTool tool, string? prop = null) => "ferramenta:" + tool + prop;
 
     /// <summary>Os grupos recolhidos, para lembrar de uma execução para outra.</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public string[] CollapsedGroups
     {
-        get => Groups.Cast<ListViewGroup>()
+        // Durante a busca fica tudo aberto: vale o que havia antes dela.
+        get => _collapsedBeforeSearch ?? Groups.Cast<ListViewGroup>()
             .Where(g => g.CollapsedState == ListViewGroupCollapsedState.Collapsed)
             .Select(g => g.Name!)
             .ToArray();
@@ -98,17 +114,48 @@ internal sealed class BrushList : ListView
         }
     }
 
+    /// <summary>Mostra só os pincéis cujo nome ou categoria contém o texto, sem ligar para acento.</summary>
+    public void Search(string text)
+    {
+        var wanted = text.Trim();
+        var before = CollapsedGroups;
+        _syncing = true;
+        BeginUpdate();
+        Items.Clear();
+        foreach (var (item, group) in _all)
+        {
+            if (wanted.Length > 0 && !Matches(item.Text, wanted) && !Matches(group.Header, wanted)) continue;
+            item.Group = group;
+            Items.Add(item);
+        }
+        _collapsedBeforeSearch = null;
+        CollapsedGroups = wanted.Length > 0 ? [] : before;
+        if (wanted.Length > 0) _collapsedBeforeSearch = before;
+        EndUpdate();
+        _syncing = false;
+    }
+
+    private static bool Matches(string text, string wanted) => CultureInfo.InvariantCulture.CompareInfo.IndexOf(
+        text, wanted, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+
+    /// <summary>Escolhe o primeiro que a busca deixou à vista.</summary>
+    public void ChooseFirst()
+    {
+        if (Items.Count == 0) return;
+        Choose(_all.First(a => a.Item.ListView == this).Item);
+    }
+
     /// <summary>Os tipos marcados (na lista com caixas), na ordem em que aparecem.</summary>
     [Browsable(false)]
     public IReadOnlyList<string> CheckedKinds =>
         Items.Cast<ListViewItem>().Where(i => i.Checked).Select(i => i.Name).ToList();
 
     /// <summary>Marca o pincel em uso, sem avisar de volta.</summary>
-    public void ShowChoice(string? kind, SketchTool? tool = null)
+    public void ShowChoice(string? kind, SketchTool? tool = null, string? prop = null)
     {
-        if (tool is { } chosen) kind = KeyOf(chosen);
+        if (tool is { } chosen) kind = KeyOf(chosen, prop);
         _syncing = true;
-        foreach (ListViewItem each in Items)
+        foreach (var (each, _) in _all) // os escondidos pela busca também, para não voltarem marcados
         {
             // Fundo azul e negrito: a seleção do Windows fica quase invisível sem o foco.
             var active = each.Name == kind;
