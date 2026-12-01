@@ -8,10 +8,14 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 
 ## O que faz
 
-- **Sala** e **Corredor** são pincéis separados; a sala não precisa fechar o contorno.
+- **Sala** e **Corredor** pintam como no Paint, por onde o mouse passa. **Quadrado** e **Círculo** saem perfeitos num arraste (com **Shift**, retângulo e oval).
 - **Objetos se ajustam:** a porta se encaixa nas paredes, barras viram cerca, baús juntos viram tesouro e poças vizinhas se unem.
+- **Plantas e cidade:** pincéis de vaso, arbusto, flores, árvore, flâmula, bandeirinhas, fonte, barraca e outros; há os terrenos **Cidade** e **Jardim**.
+- **Acervo:** mais de mil pincéis por tema nos grupos “Acervo” (use a busca); cada um sorteia entre as imagens da mesma família.
+- **Terreno por área:** o botão direito numa sala ou num corredor abre as opções de terreno só dali (inclusive **Esgoto**, com canal de água).
+- **Salas com seções:** o botão direito numa sala sem móveis tem **Dividir em seções**: paredes por dentro, em arranjo sorteado e com passagens, e ela continua uma sala só. **Tirar as seções** devolve a sala inteira.
 - **Gerar mapa** sorteia masmorras, cavernas, catacumbas, templos, fortalezas, tavernas e ruínas.
-- **Mobiliar** põe móveis nas salas.
+- **Mobiliar** põe móveis nas salas conforme o ambiente (taverna, porão, cripta, templo, caverna...), que segue o terreno ou é escolhido na página Gerador.
 - **Contorno na prévia:** paredes retas (construção) ou irregulares (caverna), sem mudar o desenho.
 - Salva o desenho (`.inkdungeon.json`) e exporta o mapa em PNG.
 
@@ -20,9 +24,10 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 | Tecla | Ação |
 |---|---|
 | R, C, B | Sala, Corredor, Borracha |
+| Q, O | Quadrado, Círculo |
 | P, T, E, S | Porta, Baú, Entrada, Saída |
 | 1, 2, 3, 5 | Largura do pincel |
-| Botão direito | Apagar |
+| Botão direito | Num objeto, apaga; no chão livre, abre o menu da sala: mobiliar, limpar e terreno |
 | Ctrl+Z, Ctrl+Y | Desfazer, refazer |
 | Ctrl+G, Ctrl+E | Gerar mapa, exportar PNG |
 | F1 | Todos os atalhos |

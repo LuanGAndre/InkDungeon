@@ -663,6 +663,259 @@ public sealed class JanelaFormTests
     });
 
     [Fact]
+    public void OPincelDePlantaPoeUmaFileiraSemApagarOBau() => OnWindowThread(folder =>
+    {
+        var sketch = new FreeSketch(30, 30);
+        sketch.Draw([new(4, 4), new(24, 4), new(24, 24), new(4, 24), new(4, 4.5)], 3, StrokeKind.Room);
+        sketch.AddItem(new SketchItem(Tile.Treasure, 12, 12));
+        WriteAutosave(folder, sketch);
+        using var window = new Window(folder);
+        var editor = window.Editor;
+        var list = window.Form.BrushOptions.Traps;
+        window.Form.BrushOptions.Search.Text = "flores";
+        list.ChooseFirst();
+        Assert.Equal(SketchTool.Prop, editor.Tool);
+        Assert.Equal("flowers", editor.PropId);
+
+        void Mouse(string name, double x) => typeof(SketchEditor)
+            .GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(editor,
+            [
+                new System.Windows.Forms.MouseEventArgs(
+                    System.Windows.Forms.MouseButtons.Left, 1, (int)editor.ToScreen(x, 12).X,
+                    (int)editor.ToScreen(x, 12).Y, 0),
+            ]);
+        Mouse("OnMouseDown", 8);
+        for (var x = 8.5; x <= 18; x += 0.5) Mouse("OnMouseMove", x);
+        Mouse("OnMouseUp", 18);
+
+        Assert.True(editor.Sketch.Items.Count(i => i.Prop == "flowers") >= 6);
+        Assert.Single(editor.Sketch.Items, i => i.Type == Tile.Treasure);
+        editor.Undo();
+        Assert.DoesNotContain(editor.Sketch.Items, i => i.Type == Tile.Decor);
+    });
+
+    [Fact]
+    public void AsCaixasDaPaginaVisualAbremDesmarcadas() => OnWindowThread(folder =>
+    {
+        // Mesmo que a última vez tenha deixado marcadas.
+        var left = new AppSettings
+        {
+            Style = new MapStyle { ShowGrid = true, Outline = OutlineStyle.Tidy },
+        };
+        using var window = new Window(folder, left.Normalized() with { UseArt = false });
+        var style = window.Form.ReadSettings().Style;
+
+        Assert.False(style.ShowGrid);
+        Assert.False(style.Channel);
+        Assert.Equal(OutlineStyle.AsDrawn, style.Outline);
+        Assert.False(new AppSettings().Style.ShowGrid);
+    });
+
+    [Fact]
+    public void OMenuDaSalaMobiliaELimpaSoAquelaSala() => OnWindowThread(folder =>
+    {
+        var sketch = new FreeSketch(45, 30);
+        sketch.Draw([new(3, 3), new(16, 3), new(16, 16), new(3, 16), new(3, 3.5)], 3, StrokeKind.Room);
+        sketch.Draw([new(27, 3), new(40, 3), new(40, 16), new(27, 16), new(27, 3.5)], 3, StrokeKind.Room);
+        sketch.Draw([new(16, 9), new(27, 9)], 2, StrokeKind.Corridor);
+        sketch.AddItem(new SketchItem(Tile.Treasure, 6, 6));
+        sketch.AddItem(new SketchItem(Tile.Decor, 35, 10, Prop: "barrel")); // a outra sala já tem móvel
+        WriteAutosave(folder, sketch);
+        using var window = new Window(folder);
+        var editor = window.Editor;
+        System.Windows.Forms.ContextMenuStrip? menu = null;
+        editor.OpenMenu = (opened, _) => menu = opened;
+        void RightClick(double x, double y)
+        {
+            menu = null;
+            var at = System.Drawing.Point.Round(editor.ToScreen(x, y));
+            foreach (var name in new[] { "OnMouseDown", "OnMouseUp" })
+                typeof(SketchEditor).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(
+                    editor,
+                    [new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Right, 1, at.X, at.Y, 0)]);
+        }
+        System.Windows.Forms.ToolStripMenuItem? Item(string text) =>
+            menu!.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().SingleOrDefault(i => i.Text == text);
+        int Decor(bool left) => editor.Sketch.Items.Count(i => i.Type == Tile.Decor && i.X < 21 == left);
+
+        RightClick(9.5, 12);
+        Assert.False(Item(SketchEditor.ClearRoomText)!.Enabled); // nada para limpar
+        Item(SketchEditor.FurnishRoomText)!.PerformClick();
+
+        var placed = Decor(left: true);
+        Assert.True(placed > 0);
+        Assert.Equal(1, Decor(left: false)); // a vizinha ficou como estava
+        Assert.DoesNotContain(editor.Sketch.Items, i => i.Type == Tile.Decor && i.X is > 17 and < 26);
+
+        // Um ponto do chão sem objeto em cima, para o direito abrir o menu em vez de apagar.
+        var free = Enumerable.Range(0, 121).Select(n => (X: n % 11 + 4.3, Y: n / 11 + 4.3))
+            .First(p => editor.Sketch.IsRoom(p.X, p.Y) && editor.NameAt(new(p.X, p.Y)) is null);
+        RightClick(free.X, free.Y);
+        Assert.False(Item(SketchEditor.FurnishRoomText)!.Enabled);
+        Item(SketchEditor.ClearRoomText)!.PerformClick();
+
+        Assert.Equal(0, Decor(left: true));
+        Assert.Equal(1, Decor(left: false));
+        Assert.Single(editor.Sketch.Items, i => i.Type == Tile.Treasure); // limpar não leva o baú
+        editor.Undo();
+        Assert.Equal(placed, Decor(left: true));
+
+        RightClick(21, 9); // no corredor
+        Assert.Null(Item(SketchEditor.FurnishRoomText));
+        Assert.NotNull(Item(SketchEditor.ClearHallText));
+    });
+
+    [Fact]
+    public void OBotaoDireitoNoChaoAbreOsTerrenosDaquelaArea() => OnWindowThread(folder =>
+    {
+        WriteAutosave(folder, HandDrawing());
+        using var window = new Window(folder);
+        var editor = window.Editor;
+        System.Windows.Forms.ContextMenuStrip? menu = null;
+        editor.OpenMenu = (opened, _) => menu = opened;
+        var floor = HandDrawing().Shapes[0].Points;
+        var middle = new Vec2(floor.Average(p => p.X), floor.Average(p => p.Y));
+        Assert.True(editor.Sketch.IsFloor(middle.X, middle.Y));
+        var at = System.Drawing.Point.Round(editor.ToScreen(middle.X, middle.Y));
+        void RightClick()
+        {
+            menu = null;
+            foreach (var name in new[] { "OnMouseDown", "OnMouseUp" })
+                typeof(SketchEditor).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(
+                    editor,
+                    [new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Right, 1, at.X, at.Y, 0)]);
+        }
+        System.Windows.Forms.ToolStripMenuItem Item(string text) =>
+            menu!.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(i => i.Text == text);
+
+        RightClick();
+
+        Assert.NotNull(menu);
+        Assert.True(Item(SketchEditor.MapTerrain).Checked);
+        Assert.Empty(editor.Sketch.Terrains); // abrir o menu não muda nada
+
+        Item("Esgoto").PerformClick();
+
+        Assert.Equal("Esgoto", editor.Sketch.TerrainAt(middle.X, middle.Y));
+        Wait(window.Form.RefreshPreview());
+        RightClick();
+        Assert.True(Item("Esgoto").Checked);
+        Item(SketchEditor.MapTerrain).PerformClick();
+        Assert.Empty(editor.Sketch.Terrains);
+        editor.Undo();
+        Assert.Single(editor.Sketch.Terrains);
+
+        var shapes = editor.Sketch.Shapes.Count;
+        RightClick();
+        var divide = Item(SketchEditor.DivideRoomText);
+        divide.DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(i => i.Text == "2 seções")
+            .PerformClick();
+        Assert.True(editor.Sketch.Shapes.Count > shapes);
+
+        // A parede é sorteada: o clique seguinte vai num ponto que continue sendo chão.
+        var spot = Enumerable.Range(0, 40).Select(i => new Vec2(middle.X + i * 0.25, middle.Y))
+            .First(p => editor.Sketch.IsRoom(p.X, p.Y));
+        at = System.Drawing.Point.Round(editor.ToScreen(spot.X, spot.Y));
+        Wait(window.Form.RefreshPreview());
+        RightClick();
+        Item(SketchEditor.RemoveSectionsText).PerformClick();
+
+        Assert.Equal(shapes, editor.Sketch.Shapes.Count);
+        editor.Undo();
+        Assert.True(editor.Sketch.Shapes.Count > shapes);
+    });
+
+    [Fact]
+    public void ArrastarComOQuadradoEOPincelDesenhaNoDesenho() => OnWindowThread(folder =>
+    {
+        using var window = new Window(folder);
+        var editor = window.Editor;
+        void Drag(SketchTool tool, Vec2 from, Vec2 to)
+        {
+            editor.Tool = tool;
+            foreach (var (name, spot) in new[] { ("OnMouseDown", from), ("OnMouseMove", to), ("OnMouseUp", to) })
+            {
+                var at = System.Drawing.Point.Round(editor.ToScreen(spot.X, spot.Y));
+                typeof(SketchEditor).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(
+                    editor,
+                    [new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left, 1, at.X, at.Y, 0)]);
+            }
+        }
+
+        Drag(SketchTool.Square, new Vec2(5, 5), new Vec2(15, 11));
+
+        var square = Assert.Single(editor.Sketch.Shapes);
+        Assert.Equal(
+            square.Points.Max(p => p.X) - square.Points.Min(p => p.X),
+            square.Points.Max(p => p.Y) - square.Points.Min(p => p.Y), 6);
+
+        Drag(SketchTool.Corridor, new Vec2(10, 14), new Vec2(10, 30));
+
+        Assert.True(editor.Sketch.Shapes[^1].Brush);
+        Assert.True(editor.Sketch.IsFloor(10, 25));
+        editor.Undo();
+        Assert.Single(editor.Sketch.Shapes);
+    });
+
+    [Fact]
+    public void OAmbienteDosMoveisSegueOTerrenoAteSerEscolhidoAMao() => OnWindowThread(folder =>
+    {
+        using var window = new Window(folder, Window.Defaults with { Furnishing = "Caverna natural" });
+        var page = window.Form.Generator;
+        Assert.Equal("Caverna natural", page.ChosenFurnishing!.Name);
+        Assert.Equal("Caverna natural", window.Form.ReadSettings().Furnishing);
+
+        page.Furnishing = "";
+
+        Assert.Equal(FurnishingModels.Named(window.Form.Look.Preset?.Name), page.ChosenFurnishing);
+        Assert.Equal("", window.Form.ReadSettings().Furnishing);
+        Assert.NotEmpty(page.FurnishingText);
+    });
+
+    [Fact]
+    public void ABuscaDePinceisIgnoraAcentoEDevolveAListaInteira() => OnWindowThread(folder =>
+    {
+        using var window = new Window(folder);
+        var page = window.Form.BrushOptions;
+        var list = page.Traps;
+        var all = list.Items.Count;
+        list.CollapsedGroups = ["floor"];
+
+        page.Search.Text = "acido";
+
+        Assert.Equal("Ácido", Assert.Single(list.Items.Cast<System.Windows.Forms.ListViewItem>()).Text);
+        Assert.Equal(["floor"], list.CollapsedGroups); // a busca não muda o que é lembrado
+        list.ChooseFirst();
+        Assert.Equal("Ácido", window.Editor.TrapKind);
+
+        page.Search.Text = "";
+
+        Assert.Equal(all, list.Items.Count);
+        Assert.Equal(["floor"], list.CollapsedGroups);
+        Assert.All(list.Items.Cast<System.Windows.Forms.ListViewItem>(), i => Assert.NotNull(i.Group));
+    });
+
+    [Fact]
+    public void OPngExportadoTemOsPixelsDaPrevia() => OnWindowThread(folder =>
+    {
+        WriteAutosave(folder, HandDrawing());
+        using var window = new Window(folder);
+        Wait(window.Form.RefreshPreview());
+        var file = Path.Combine(folder, "mapa.png");
+        File.WriteAllText(file, "arquivo antigo");
+
+        Wait(window.Form.SaveTo(file));
+
+        using var saved = new System.Drawing.Bitmap(file);
+        var shown = window.Form.Preview!.Image;
+        Assert.Equal(shown.Size, saved.Size);
+        for (var y = 0; y < saved.Height; y += 7)
+            for (var x = 0; x < saved.Width; x += 7)
+                Assert.Equal(shown.GetPixel(x, y).ToArgb(), saved.GetPixel(x, y).ToArgb());
+        Assert.Equal([file], Directory.GetFiles(folder, "mapa*")); // nem temporário nem ".bak"
+    });
+
+    [Fact]
     public void MexerDuranteAPinturaNaoGeraUmaPreviaRepetida() => OnWindowThread(folder =>
     {
         WriteAutosave(folder, HandDrawing());
