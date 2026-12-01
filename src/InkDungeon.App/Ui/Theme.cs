@@ -25,6 +25,9 @@ internal static class Theme
     /// <summary>Marca (em Tag) o botão da barra que é a ação principal.</summary>
     public const string Primary = "principal";
 
+    /// <summary>Marca (em Tag) um aviso dourado numa barra.</summary>
+    public const string Notice = "aviso";
+
     public static ToolStripRenderer Renderer { get; } = new ChromeRenderer();
 
     /// <summary>Um botão chapado; <paramref name="primary"/> o enche de dourado.</summary>
@@ -75,6 +78,7 @@ internal static class Theme
         {
             e.TextColor = !e.Item.Enabled ? ChromeDim
                 : e.Item.Tag as string == Primary ? OnAccent
+                : e.Item.Tag as string == Notice ? Accent
                 : e.Item is ToolStripStatusLabel own && own.ForeColor != SystemColors.ControlText ? e.TextColor
                 : ChromeText;
             base.OnRenderItemText(e);

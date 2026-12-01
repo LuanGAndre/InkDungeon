@@ -140,13 +140,9 @@ internal sealed partial class MainForm : Form
     private void Wire()
     {
         Editor.CaptureContext = CurrentContext;
+        Editor.ChosenFurnishing = () => _generator.ChosenFurnishing;
         Editor.ContextRestored += (_, context) => RestoreContext(context);
         Editor.Edited += (_, _) => Changed();
-        Editor.Understood += (_, kind) =>
-        {
-            if (kind == StrokeKind.Room) Say("Entendi: sala.");
-            else if (kind == StrokeKind.Corridor) Say("Entendi: corredor.");
-        };
         Editor.Hovered += (_, hover) => ShowCursor(hover);
         Editor.Notice += (_, message) => Say(message);
         _drawing.MoveClicked += (_, _) => TogglePan();
@@ -154,6 +150,7 @@ internal sealed partial class MainForm : Form
         _brushes.ToolChosen += (_, tool) => Choose(tool);
         _brushes.TrapChosen += (_, kind) => ChooseTrap(kind);
         _brushes.WidthChosen += (_, width) => ChooseWidth(width);
+        _brushes.PropChosen += (_, prop) => ChooseProp(prop);
         _brushes.LinkClicked += (_, _) => BrushLink();
 
         _look.Changed += (_, _) => Changed();
@@ -190,7 +187,13 @@ internal sealed partial class MainForm : Form
             ShowStartupNotice();
             await RefreshPreview();
         };
-        FormClosing += (_, _) => SaveSession();
+        FormClosing += (_, _) =>
+        {
+            // Fechar no meio da exportação não pode jogar o PNG fora; a falha dele já tem aviso próprio.
+            try { _writingPng.Wait(); }
+            catch (AggregateException) { }
+            SaveSession();
+        };
     }
 
     // ---------- Opções ----------
@@ -208,6 +211,7 @@ internal sealed partial class MainForm : Form
         RoomTrapPercent = _generator.RoomTrapPercent,
         Layout = _generator.Format,
         Furnish = _generator.Furnish,
+        Furnishing = _generator.Furnishing,
         Doors = _look.AutomaticDoors,
         UseArt = _look.UsesArt,
         Style = _look.ReadStyle(MapCatalog.JoinTraps(_randomTraps)),
@@ -230,6 +234,7 @@ internal sealed partial class MainForm : Form
         _look.SetArtEnabled(_look.UsesArt);
         _map.SetArtEnabled(_look.UsesArt);
         _generator.ShowRandomTraps(_randomTraps, _look.UsesArt);
+        _generator.ShowTerrainFurnishing(FurnishingModels.Named(_look.Preset?.Name));
         _map.ShowSize(Editor.Sketch.Width, Editor.Sketch.Height);
         Editor.Sketch.Seed = _generator.Seed; // vai junto no arquivo, para abrir sempre igual
         UpdatePlacement();
@@ -303,6 +308,22 @@ internal sealed partial class MainForm : Form
         if (kind == MapCatalog.CustomTrap && _look.TrapFile.Length == 0) AskForTrapImage();
     }
 
+    /// <summary>Um pincel de planta ou de cidade.</summary>
+    internal void ChooseProp(string prop)
+    {
+        Editor.PropId = prop;
+        Choose(SketchTool.Prop);
+    }
+
+    /// <summary>O nome da armadilha, da planta ou da peça do pincel em uso.</summary>
+    private string? BrushKindName => Editor.Tool switch
+    {
+        SketchTool.Trap => Editor.TrapKind,
+        SketchTool.Prop => MapCatalog.AllPropBrushes
+            .FirstOrDefault(b => b.Id == Editor.PropId)?.Name,
+        _ => null,
+    };
+
     private void ChooseWidth(int width)
     {
         if (!Editor.HasSize) return;
@@ -324,9 +345,11 @@ internal sealed partial class MainForm : Form
             : kind is null ? "Escolher os tipos sorteados…"
             : kind == MapCatalog.CustomTrap ? "Escolher a imagem…"
             : null;
-        var tip = NoRandomTypes ? "Nenhum tipo marcado ainda: escolha os tipos abaixo." : ToolTexts.Tip(tool, kind);
+        var tip = NoRandomTypes
+            ? "Nenhum tipo marcado ainda: escolha os tipos abaixo."
+            : ToolTexts.Tip(tool, BrushKindName);
         _drawing.MoveButton.Checked = tool == SketchTool.Pan;
-        _brushes.ShowTool(tool, kind, Editor.HasSize ? Editor.BrushSize : null, tip, link);
+        _brushes.ShowTool(tool, kind, Editor.HasSize ? Editor.BrushSize : null, tip, link, Editor.PropId);
         ShowHint();
     }
 
@@ -423,14 +446,17 @@ internal sealed partial class MainForm : Form
     {
         // shortcut: roda na própria janela (uns 2 s num mapa 200x200); mover para segundo plano se incomodar.
         var furnished = Editor.Sketch.Clone();
-        var added = Furnisher.Furnish(furnished, Editor.Sketch.Seed ?? _generator.Seed);
+        var model = _generator.ChosenFurnishing;
+        // Um sorteio novo a cada vez: desfazer (ou limpar) e mobiliar de novo dá outro arranjo.
+        var added = Furnisher.Furnish(furnished, Random.Shared.Next(), model);
         if (added == 0)
         {
             Say("Nada para mobiliar: não há sala livre (salas que já têm móveis ficam como estão).");
             return;
         }
         Editor.Replace(furnished);
-        Say($"Móveis colocados: {added}. Botão direito apaga um; Ctrl+Z desfaz todos.");
+        var place = model is null ? "" : $" ({model.Name})";
+        Say($"Móveis colocados: {added}{place}. Botão direito apaga um; Ctrl+Z desfaz todos.");
     }
 
     // ---------- Comandos e atalhos ----------

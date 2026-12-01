@@ -7,24 +7,28 @@ internal sealed partial class MainForm
 {
     private const string MissingArt = "Arte não encontrada"; // começo dos avisos de imagem do renderizador
 
-    // Espera o usuário parar de mexer antes de redesenhar.
-    private readonly System.Windows.Forms.Timer _delay = new() { Interval = 400 };
+    // Junta as mudanças em sequência (setas, roda do mouse) antes de redesenhar.
+    private readonly System.Windows.Forms.Timer _delay = new() { Interval = 150 };
     private readonly System.Windows.Forms.Timer _messageTimer = new() { Interval = 8000 };
 
-    private DrawingResult? _preview;
+    /// <summary>O que está na prévia. A imagem pertence à <see cref="MapView"/>.</summary>
+    internal sealed record PreviewShown(Bitmap Image, int CellSize, IReadOnlyList<string> Warnings);
+
+    private PreviewShown? _preview;
     private int _version;        // muda a cada alteração do desenho ou das opções
     private int _previewVersion; // a versão que está na tela
     private bool _busy;
     private Task _rendering = Task.CompletedTask;
     private string _previewDetails = "";
 
-    internal DrawingResult? Preview => _preview;
+    internal PreviewShown? Preview => _preview;
 
     internal bool PreviewIsCurrent => _preview is not null && _previewVersion == _version;
 
     private void QueuePreview()
     {
         ShowPreviewState("Atualizando…");
+        _previewPane.Updating.Visible = true;
         _delay.Stop();
         _delay.Start();
     }
@@ -36,6 +40,7 @@ internal sealed partial class MainForm
     {
         _delay.Stop();
         _busy = true;
+        _previewPane.Updating.Visible = true;
         try
         {
             do
@@ -55,7 +60,8 @@ internal sealed partial class MainForm
 
                 // Mesmo já atrasada, a imagem aparece: num mapa grande, quem não para de mexer ficaria
                 // sem ver nenhuma. Ela só não conta como em dia (exportar espera a seguinte).
-                _preview = result;
+                var shown = new PreviewShown(image, result.CellSize, result.Warnings);
+                _preview = shown;
                 _previewVersion = version;
                 _previewPane.View.SetImage(image);
                 if (version != _version)
@@ -64,7 +70,7 @@ internal sealed partial class MainForm
                     continue;
                 }
                 _delay.Stop(); // o que foi mexido durante a pintura já está nesta imagem
-                ShowSummary(result, empty);
+                ShowSummary(shown, empty);
             }
             while (_previewVersion != _version);
         }
@@ -76,16 +82,26 @@ internal sealed partial class MainForm
         finally
         {
             _busy = false;
+            if (!IsDisposed) _previewPane.Updating.Visible = false;
         }
     }
 
-    private static (DrawingResult, Bitmap, bool Empty) Render(
+    private static ((int CellSize, IReadOnlyList<string> Warnings), Bitmap, bool Empty) Render(
         AppSettings s, FreeSketch sketch, PlacementOptions placement)
     {
         var painted = sketch.Items.Select(i => i.TrapKind).OfType<string>().Distinct();
         var tileset = s.UseArt ? MapCatalog.CreateTileset(s.Style, s.AssetsFolder, painted) : null;
-        var result = DrawingRenderer.Render(sketch, tileset, new DrawingOptions
+        // A arte de cada terreno marcado numa sala ou num corredor.
+        var terrains = tileset is null
+            ? null
+            : sketch.Terrains.Select(m => m.Terrain).Distinct()
+                .Select(name => MapCatalog.Presets.FirstOrDefault(p => p.Name == name))
+                .OfType<TerrainPreset>()
+                .ToDictionary(p => p.Name, p => MapCatalog.CreateTileset(
+                    p.Style with { ShowGrid = s.Style.ShowGrid }, s.AssetsFolder));
+        using var map = DrawingRenderer.Paint(sketch, tileset, new DrawingOptions
         {
+            Terrains = terrains,
             // Um mapa 200 x 200 a 64 px passaria do limite de imagem: os quadrados encolhem para caber.
             CellSize = MapPage.RenderCellSize(sketch.Width, sketch.Height, s.CellSize),
             Seed = s.Seed,
@@ -94,15 +110,12 @@ internal sealed partial class MainForm
             Outline = s.Style.Outline,
         });
 
-        using var stream = new MemoryStream(result.Png);
-        using var decoded = Image.FromStream(stream);
-        // A cópia não depende mais do stream.
-        return (result, new Bitmap(decoded), sketch.IsEmpty);
+        return ((map.CellSize, map.Warnings), PreviewImage.ToScreen(map.Pixels), sketch.IsEmpty);
     }
 
     // ---------- Barra de status ----------
 
-    private void ShowSummary(DrawingResult result, bool empty)
+    private void ShowSummary(PreviewShown result, bool empty)
     {
         var missing = result.Warnings.Count(w => w.StartsWith(MissingArt, StringComparison.Ordinal));
         var other = result.Warnings.Count - missing;
@@ -163,10 +176,9 @@ internal sealed partial class MainForm
     {
         _messageTimer.Stop();
         _hint.ForeColor = Theme.ChromeText;
-        var kind = Editor.Tool == SketchTool.Trap ? Editor.TrapKind : null;
         _hint.Text = NoRandomTypes
             ? "Armadilha sorteada: nenhum tipo marcado ainda. Escolha os tipos pelo link abaixo dos pincéis."
-            : ToolTexts.Status(Editor.Tool, kind);
+            : ToolTexts.Status(Editor.Tool, BrushKindName);
     }
 
     /// <summary>Um aviso passageiro no lugar da dica (some em uns segundos ou ao trocar de pincel).</summary>

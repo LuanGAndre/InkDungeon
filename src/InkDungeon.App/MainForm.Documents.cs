@@ -157,7 +157,12 @@ internal sealed partial class MainForm
         var seed = newSeed ? Random.Shared.Next(1_000_000) : _generator.Seed;
         var settings = ReadSettings() with { Seed = seed };
         var chosen = MapFormats.Named(settings.Layout).Style ?? _look.Preset?.Layout ?? LayoutStyle.Dungeon;
-        var options = OptionsFrom(settings, chosen);
+        // No automático, o ambiente do terreno só vale se o formato for o dele: um formato "Caverna"
+        // num terreno de taverna não ganha mesas e camas.
+        var furnishing = _generator.Furnishing.Length > 0 || _generator.ChosenFurnishing?.Layout == chosen
+            ? _generator.ChosenFurnishing
+            : null;
+        var options = OptionsFrom(settings, chosen) with { Furnishing = furnishing };
 
         _generating = true;
         UseWaitCursor = true;
@@ -258,7 +263,7 @@ internal sealed partial class MainForm
                 UseWaitCursor = false;
             }
             if (!PreviewIsCurrent) return; // a falha já está na barra de status
-            if (AskForPngPath() is { } path) SaveTo(path);
+            if (AskForPngPath() is { } path) await SaveTo(path);
         }
         catch (Exception ex)
         {
@@ -288,11 +293,21 @@ internal sealed partial class MainForm
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
     }
 
+    private Task _writingPng = Task.CompletedTask;
+
     /// <summary>Grava a imagem que está na prévia, sem desenhar de novo.</summary>
-    internal void SaveTo(string path)
+    internal async Task SaveTo(string path)
     {
         if (_preview is null) return;
-        File.WriteAllBytes(path, _preview.Png);
+        var pixels = PreviewImage.Copy(_preview.Image);
+        UseWaitCursor = true;
+        Say("Salvando o PNG…");
+        _writingPng = Task.Run(() =>
+        {
+            using (pixels) SafeFile.WriteAllBytes(path, DrawingRenderer.ToPng(pixels));
+        });
+        await _writingPng;
+        if (IsDisposed) return;
         _saveFolder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Say($"PNG salvo em {path}", Color.DarkGreen);
     }

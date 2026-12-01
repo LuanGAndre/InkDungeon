@@ -7,12 +7,19 @@ internal static class SafeFile
     /// Escreve num arquivo temporário ao lado e só então troca: uma queda no meio não estraga o que já
     /// estava gravado. A versão anterior fica no mesmo lugar, com ".bak" no fim.
     /// </summary>
-    public static void WriteAllText(string path, string text)
+    public static void WriteAllText(string path, string text) =>
+        Swap(path, temporary => File.WriteAllText(temporary, text), keepBackup: true);
+
+    /// <summary>A mesma troca, sem ".bak": para o que dá para gerar de novo, como o PNG.</summary>
+    public static void WriteAllBytes(string path, byte[] bytes) =>
+        Swap(path, temporary => File.WriteAllBytes(temporary, bytes), keepBackup: false);
+
+    private static void Swap(string path, Action<string> write, bool keepBackup)
     {
         var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllText(temporary, text);
+            write(temporary);
             if (!File.Exists(path))
             {
                 File.Move(temporary, path);
@@ -20,7 +27,7 @@ internal static class SafeFile
             }
             try
             {
-                File.Replace(temporary, path, path + ".bak", ignoreMetadataErrors: true);
+                File.Replace(temporary, path, keepBackup ? path + ".bak" : null, ignoreMetadataErrors: true);
             }
             catch (Exception ex) when (ex is IOException or PlatformNotSupportedException)
             {

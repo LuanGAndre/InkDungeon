@@ -14,6 +14,18 @@ internal sealed class PaneBar : ToolStrip
         Items.Add(label);
     }
 
+    /// <summary>Um aviso dourado logo depois do título.</summary>
+    public ToolStripLabel AddNotice(string text)
+    {
+        var notice = new ToolStripLabel(text)
+        {
+            Tag = Theme.Notice, Visible = false, Margin = new Padding(10, 1, 0, 2),
+            Overflow = ToolStripItemOverflow.Never,
+        };
+        Items.Add(notice);
+        return notice;
+    }
+
     // Os itens da direita aparecem na ordem inversa: acrescente do mais à direita ao mais à esquerda.
     public ToolStripButton AddRight(
         string text, string tip, Action action, ToolStripItemOverflow overflow = ToolStripItemOverflow.Never)
@@ -92,6 +104,7 @@ internal sealed class PreviewPane : Panel
     {
         Dock = DockStyle.Fill;
         Bar = new PaneBar("Prévia");
+        Updating = Bar.AddNotice("● Atualizando…");
         Bar.AddRight("1:1", "Tamanho real", View.ActualSize);
         Bar.AddRight("Ajustar", "Ajustar à janela (Ctrl+0 com o mouse na prévia)", View.FitToWindow);
         Bar.AddRight("+", "Aproximar (Ctrl++ ou a roda do mouse)", () => View.ZoomBy(1.25f));
@@ -111,6 +124,9 @@ internal sealed class PreviewPane : Panel
     public PaneBar Bar { get; }
     public ToolStripLabel Zoom { get; }
     public ToolStripButton RefreshButton { get; }
+
+    /// <summary>Visível enquanto a imagem à mostra está atrasada.</summary>
+    public ToolStripLabel Updating { get; }
 
     public event EventHandler? RefreshClicked;
 }

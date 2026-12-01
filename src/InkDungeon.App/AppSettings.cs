@@ -27,9 +27,12 @@ internal sealed record AppSettings
     public string Layout { get; init; } = MapFormats.Automatic;
 
     public bool Furnish { get; init; } = true;
+
+    /// <summary>O ambiente dos móveis (um nome de <see cref="FurnishingModels.All"/>); vazio = automático.</summary>
+    public string Furnishing { get; init; } = "";
     public bool Doors { get; init; } = true;
     public bool UseArt { get; init; } = true;
-    public MapStyle Style { get; init; } = new();
+    public MapStyle Style { get; init; } = new() { ShowGrid = false };
     public string AssetsFolder { get; init; } = "";
     public int CellSize { get; init; } = 64;
     public string SaveFolder { get; init; } = "";
@@ -39,7 +42,9 @@ internal sealed record AppSettings
     public bool SidePanelVisible { get; init; } = true;
     public ViewMode ViewMode { get; init; } = ViewMode.Split;
     public double SplitRatio { get; init; } = DefaultSplitRatio;
-    public string[] CollapsedBrushGroups { get; init; } = ["markers"];
+    public string[] CollapsedBrushGroups { get; init; } = ["markers", .. LotGroups];
+
+    private static IEnumerable<string> LotGroups => MapCatalog.ExtraBrushGroups.Select(g => g.Id);
     public string LastTrap { get; init; } = ""; // vazio = sorteada
     public bool CanvasGrid { get; init; }
 
@@ -144,14 +149,17 @@ internal sealed record AppSettings
     /// <summary>Conserta o que um arquivo antigo ou mexido à mão tiver de estranho.</summary>
     internal AppSettings Normalized() => this with
     {
-        Style = WithoutNulls(Style),
+        // As caixas da página Visual abrem sempre desmarcadas (o canal de água segue o terreno).
+        Style = WithoutNulls(Style) with { ShowGrid = false, Outline = OutlineStyle.AsDrawn },
         Layout = Layout ?? MapFormats.Automatic,
+        Furnishing = Furnishing ?? "",
         AssetsFolder = AssetsFolder ?? "",
         SaveFolder = SaveFolder ?? "",
         SidePage = Enum.IsDefined(SidePage) ? SidePage : SidePage.Brushes,
         ViewMode = Enum.IsDefined(ViewMode) ? ViewMode : ViewMode.Split,
         SplitRatio = double.IsFinite(SplitRatio) ? Math.Clamp(SplitRatio, 0.3, 0.75) : DefaultSplitRatio,
-        CollapsedBrushGroups = CollapsedBrushGroups ?? ["markers"],
+        // Com tantos pincéis, os grupos de peças mapeadas em lotes abrem sempre recolhidos (a busca os abre).
+        CollapsedBrushGroups = (CollapsedBrushGroups ?? ["markers"]).Union(LotGroups).ToArray(),
         LastTrap = LastTrap ?? "",
         SketchFile = SketchFile ?? "",
     };
