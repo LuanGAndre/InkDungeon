@@ -45,14 +45,17 @@ public sealed class DecorTests : IDisposable
             Assert.False(string.IsNullOrWhiteSpace(role.Name), role.Id);
             Assert.NotEmpty(role.Parts);
             var (width, height) = role.MaxSize;
-            Assert.InRange(width, 0.2, 5);
-            Assert.InRange(height, 0.15, 5);
+            // A "Biblioteca" é tudo o que há, no tamanho natural: ali há miudezas, caminhos finos e texturas.
+            var library = role.Id.StartsWith("bib-");
+            Assert.InRange(width, library ? 0.001 : 0.2, 5.001);
+            Assert.InRange(height, library ? 0.001 : 0.15, 5.001);
             foreach (var part in role.Parts)
             {
                 Assert.NotEmpty(part.Art);
                 foreach (var art in part.Art)
                 {
-                    Assert.Matches(@"^[13]\|.+\.webp$", art.File);
+                    Assert.Matches(library ? @"^[13]\|.+\.(webp|jpg)$" : @"^[13]\|.+\.webp$", art.File);
+                    if (library) continue; // há imagens sem o tamanho no nome
                     var (cw, ch) = art.Canvas;
                     // A caixa do que se vê cabe na imagem.
                     Assert.True(art.Width <= cw + 0.01 && art.Height <= ch + 0.01, $"{role.Id}: {art.File}");

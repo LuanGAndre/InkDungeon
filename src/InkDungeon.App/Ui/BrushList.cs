@@ -46,14 +46,15 @@ internal sealed class BrushList : ListView
                     CollapsedState = ListViewGroupCollapsedState.Expanded,
                 });
             var key = KeyOf(brush.Tool, brush.Prop);
-            _colors[key] = brush.Color;
+            _colors[SwatchKey(brush.Color)] = brush.Color;
             Items.Add(new ListViewItem(brush.Text)
             {
-                Name = key, Tag = brush.Prop is null ? brush.Tool : brush, Group = header, ImageKey = key,
+                Name = key, Tag = brush.Prop is null ? brush.Tool : brush, Group = header,
+                ImageKey = SwatchKey(brush.Color),
                 ToolTipText = ToolTexts.Tip(brush.Tool, null),
             });
         }
-        foreach (var kind in kinds) _colors[kind] = DrawingPalette.Trap(kind);
+        foreach (var kind in kinds) _colors[SwatchKey(DrawingPalette.Trap(kind))] = DrawingPalette.Trap(kind);
 
         BuildSwatches();
         foreach (var group in BrushCatalog.Arrange(kinds))
@@ -67,7 +68,7 @@ internal sealed class BrushList : ListView
             {
                 Items.Add(new ListViewItem(kind)
                 {
-                    Name = kind, Tag = kind, Group = header, ImageKey = kind,
+                    Name = kind, Tag = kind, Group = header, ImageKey = SwatchKey(DrawingPalette.Trap(kind)),
                     ToolTipText = $"{kind}\n{ToolTexts.Tip(SketchTool.Trap, kind)}",
                 });
             }
@@ -93,6 +94,9 @@ internal sealed class BrushList : ListView
         else if (item.Tag is ToolBrush brush) PropChosen?.Invoke(this, brush.Prop!);
         else BrushChosen?.Invoke(this, (string)item.Tag!);
     }
+
+    // Uma bolinha por cor, e não por pincel: são milhares de pincéis e poucas cores.
+    private static string SwatchKey(Color color) => color.ToArgb().ToString("X8");
 
     private static string KeyOf(SketchTool tool, string? prop = null) => "ferramenta:" + tool + prop;
 

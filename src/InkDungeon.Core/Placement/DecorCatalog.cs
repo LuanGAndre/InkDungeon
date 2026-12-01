@@ -144,7 +144,7 @@ internal static partial class DecorCatalog
         Id = "", Name = "Móvel", Parts = [], Solid = false,
     };
 
-    private static readonly Dictionary<string, DecorRole> ById = Build().Concat(Outdoor()).Concat(Batch1()).Concat(Batch2()).Concat(Batch3()).Concat(Batch4()).Concat(Batch5()).Concat(Acervo()).ToDictionary(r => r.Id, StringComparer.Ordinal);
+    private static readonly Dictionary<string, DecorRole> ById = Build().Concat(Outdoor()).Concat(Batch1()).Concat(Batch2()).Concat(Batch3()).Concat(Batch4()).Concat(Batch5()).Concat(Acervo()).Concat(Library()).ToDictionary(r => r.Id, StringComparer.Ordinal);
 
     public static IReadOnlyCollection<DecorRole> All => ById.Values;
 

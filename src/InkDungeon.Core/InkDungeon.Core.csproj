@@ -13,6 +13,7 @@
   <ItemGroup>
     <!-- Nomes de arquivo e medidas das pecas do acervo; nenhuma arte. -->
     <EmbeddedResource Include="Placement\Acervo.tsv" LogicalName="InkDungeon.Core.Acervo.tsv" />
+    <EmbeddedResource Include="Placement\Biblioteca.tsv" LogicalName="InkDungeon.Core.Biblioteca.tsv" />
   </ItemGroup>
 
   <ItemGroup>

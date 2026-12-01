@@ -15,16 +15,26 @@ internal static partial class DecorCatalog
 
     private static AcervoData? _acervo; // sem inicializador: ById o lê durante a inicialização da classe
 
-    private static AcervoData AcervoLoaded => _acervo ??= ReadAcervo();
+    private static AcervoData AcervoLoaded => _acervo ??= ReadAcervo("InkDungeon.Core.Acervo.tsv");
+
+    private static AcervoData? _library;
+
+    private static AcervoData LibraryLoaded => _library ??= ReadAcervo("InkDungeon.Core.Biblioteca.tsv");
 
     internal static IReadOnlyList<DecorRole> Acervo() => AcervoLoaded.Roles;
 
+    /// <summary>
+    /// O resto da biblioteca, um pincel por pasta, com o nome dela: só carimbo, fora do Mobiliar. Há pedaços de
+    /// parede, efeitos e texturas, no tamanho natural (o que passa de 5 quadrados é reduzido).
+    /// </summary>
+    internal static IReadOnlyList<DecorRole> Library() => LibraryLoaded.Roles;
+
     internal static ILookup<DecorTheme, string> AcervoThemes => AcervoLoaded.Themes;
 
-    private static AcervoData ReadAcervo()
+    private static AcervoData ReadAcervo(string resource)
     {
-        using var stream = typeof(DecorCatalog).Assembly.GetManifestResourceStream("InkDungeon.Core.Acervo.tsv")
-            ?? throw new InvalidOperationException("Falta o recurso Acervo.tsv.");
+        using var stream = typeof(DecorCatalog).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException($"Falta o recurso {resource}.");
         using var reader = new StreamReader(stream);
         var roles = new List<DecorRole>();
         var groups = new List<(string Id, string Name, List<PropBrush> Brushes)>();

@@ -294,7 +294,7 @@ internal static partial class DecorCatalog
     }
 
     /// <summary>Os grupos de pincéis das peças mapeadas em lotes.</summary>
-    public static IReadOnlyList<PropGroup> ExtraBrushGroups => [.. Batch1Groups, .. Batch2Groups, .. Batch3Groups, .. Batch4Groups, .. Batch5Groups, .. AcervoLoaded.Groups];
+    public static IReadOnlyList<PropGroup> ExtraBrushGroups => [.. Batch1Groups, .. Batch2Groups, .. Batch3Groups, .. Batch4Groups, .. Batch5Groups, .. AcervoLoaded.Groups, .. LibraryLoaded.Groups];
 
     private static IReadOnlyList<PropGroup> Batch1Groups =>
     [

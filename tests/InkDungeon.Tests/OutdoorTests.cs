@@ -25,7 +25,7 @@ public sealed class OutdoorTests
         Assert.All(listed, id => Assert.NotNull(DecorCatalog.Find(id)));
         Assert.Empty(batch.Except(listed)); // nenhuma peça nova fica só no pincel
         Assert.Equal(
-            batch.Concat(DecorCatalog.Batch2().Concat(DecorCatalog.Batch3()).Concat(DecorCatalog.Batch4()).Concat(DecorCatalog.Batch5()).Concat(DecorCatalog.Acervo()).Select(r => r.Id)).Order(),
+            batch.Concat(DecorCatalog.Batch2().Concat(DecorCatalog.Batch3()).Concat(DecorCatalog.Batch4()).Concat(DecorCatalog.Batch5()).Concat(DecorCatalog.Acervo()).Concat(DecorCatalog.Library()).Select(r => r.Id)).Order(),
             MapCatalog.ExtraBrushGroups.SelectMany(g => g.Brushes).Select(b => b.Id).Order());
         Assert.All(DecorCatalog.Batch2().Concat(DecorCatalog.Batch3()).Concat(DecorCatalog.Batch4()).Concat(DecorCatalog.Batch5()).Concat(DecorCatalog.Acervo()), r => Assert.True(r.Parts[0].Art.Count >= 3, r.Id));
 
@@ -52,6 +52,20 @@ public sealed class OutdoorTests
         var byName = DecorCatalog.All.ToLookup(r => r.Name, StringComparer.OrdinalIgnoreCase);
         Assert.All(acervo, r => Assert.Single(byName[r.Name]));
         Assert.All(DecorCatalog.AcervoThemes.SelectMany(t => t), id => Assert.NotNull(DecorCatalog.Find(id)));
+    }
+
+    [Fact]
+    public void ABibliotecaCompletaEntraSoComoPincelECadaImagemUmaVez()
+    {
+        var library = DecorCatalog.Library();
+        var art = library.SelectMany(r => r.Parts[0].Art).Select(a => a.File).ToList();
+
+        Assert.True(art.Count > 60_000, $"só {art.Count}");
+        Assert.Equal(art.Count, art.Distinct().Count());
+        var listed = DecorRoomPainter.ExtraPieces.Values.SelectMany(v => v).ToHashSet();
+        Assert.DoesNotContain(library, r => r.Solid || listed.Contains(r.Id));
+        var byName = DecorCatalog.All.ToLookup(r => r.Name, StringComparer.OrdinalIgnoreCase);
+        Assert.All(library, r => Assert.Single(byName[r.Name]));
     }
 
     [Fact]
