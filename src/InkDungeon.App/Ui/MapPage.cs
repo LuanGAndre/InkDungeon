@@ -139,7 +139,7 @@ internal sealed class MapPage : Panel
                    $"({MapWidth * fits} x {MapHeight * fits} px).";
         }
         _png.Text = text;
-        _png.ForeColor = tooBig ? Color.Firebrick : SystemColors.GrayText;
+        _png.ForeColor = tooBig ? Theme.Error : Theme.SideDim;
     }
 
     /// <summary>Os pixels por quadrado que a imagem usa: os pedidos, ou o máximo que cabe.</summary>
@@ -179,7 +179,7 @@ internal sealed class MapPage : Panel
             found = false;
         }
         _artState.Text = found ? "Arte encontrada." : "Pasta sem a arte do mapa.";
-        _artState.ForeColor = found ? SystemColors.GrayText : Color.Firebrick;
+        _artState.ForeColor = found ? Theme.SideDim : Theme.Error;
     }
 
     protected override void Dispose(bool disposing)

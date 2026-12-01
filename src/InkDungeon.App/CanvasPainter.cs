@@ -23,7 +23,7 @@ internal static class CanvasPainter
     private static readonly SKColor GridLine = new(0, 0, 0, 34);
 
     private static readonly SKColor Water = new(92, 120, 96);
-    private static readonly SKColor Street = new(176, 170, 158);
+    public static readonly SKColor Street = new(176, 170, 158);
 
     /// <summary>A cor de cada terreno marcado numa área.</summary>
     public static SKColor TerrainColor(string terrain) => terrain switch
@@ -40,6 +40,11 @@ internal static class CanvasPainter
         "Esgoto" => new(146, 174, 140),
         "Cidade" => new(196, 188, 172),
         "Jardim" => new(168, 192, 124),
+        _ when terrain.Contains("Assoalho escuro", StringComparison.Ordinal) => new(166, 126, 88),
+        _ when terrain.Contains("Assoalho", StringComparison.Ordinal) => new(212, 178, 128),
+        _ when terrain.Contains("Espinha", StringComparison.Ordinal) => new(190, 140, 112),
+        _ when terrain.Contains("Ladrilhos", StringComparison.Ordinal) => new(172, 180, 192),
+        _ when terrain.Contains("Pedrinhas", StringComparison.Ordinal) => new(182, 176, 150),
         _ => new(190, 190, 190),
     };
 
@@ -86,7 +91,11 @@ internal static class CanvasPainter
         if (grid) PaintGrid(canvas, sketch, view.Scale);
 
         PaintPieces(canvas, sketch.Map, pieces, floor, view.Scale, underWalls: true, faded);
+        var walled = canvas.Save();
+        if (sketch.Shapes.Any(s => s.Kind == ShapeKind.Street)) // como na prévia: a vila é aberta na beirada
+            canvas.ClipRect(new SKRect(1.2f, 1.2f, sketch.Width - 1.2f, sketch.Height - 1.2f));
         PaintWalls(canvas, floor, view.Scale);
+        canvas.RestoreToCount(walled);
         PaintPieces(canvas, sketch.Map, pieces, floor, view.Scale, underWalls: false, faded);
         canvas.RestoreToCount(saved);
     }
@@ -193,6 +202,22 @@ internal static class CanvasPainter
     private static void PaintGrid(SKCanvas canvas, FreeSketch sketch, float scale)
     {
         using var line = new SKPaint { Color = GridLine, StrokeWidth = 1 / scale, Style = SKPaintStyle.Stroke };
+        if (sketch.HexGrid)
+        {
+            using var builder = new SKPathBuilder();
+            foreach (var hex in HexGridShape.Cells(sketch.Width, sketch.Height))
+            {
+                builder.MoveTo((float)hex[0].X, (float)hex[0].Y);
+                foreach (var corner in hex.Skip(1)) builder.LineTo((float)corner.X, (float)corner.Y);
+                builder.Close();
+            }
+            using var hexes = builder.Detach();
+            canvas.Save();
+            canvas.ClipRect(new SKRect(0, 0, sketch.Width, sketch.Height));
+            canvas.DrawPath(hexes, line);
+            canvas.Restore();
+            return;
+        }
         for (var x = 1; x < sketch.Width; x++) canvas.DrawLine(x, 0, x, sketch.Height, line);
         for (var y = 1; y < sketch.Height; y++) canvas.DrawLine(0, y, sketch.Width, y, line);
     }

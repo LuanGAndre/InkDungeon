@@ -42,10 +42,12 @@ internal sealed partial class MainForm
         if (_sketchFile.Length == 0)
         {
             Text = "Ink Dungeon";
+            _toolbar.ShowFile("Sem nome");
             return;
         }
         var unsaved = _savedJson != Editor.Sketch.ToJson();
         Text = $"Ink Dungeon — {Path.GetFileName(_sketchFile)}{(unsaved ? "*" : "")}";
+        _toolbar.ShowFile(Path.GetFileName(_sketchFile) + (unsaved ? "*" : ""));
     }
 
     // ---------- Novo, abrir e salvar ----------

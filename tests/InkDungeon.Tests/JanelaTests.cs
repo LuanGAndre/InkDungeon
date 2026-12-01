@@ -864,6 +864,100 @@ public sealed class JanelaFormTests
     });
 
     [Fact]
+    public void SelecionarMoveEApagaETextoELuzSaoPostosComOClique() => OnWindowThread(folder =>
+    {
+        using var window = new Window(folder);
+        var editor = window.Editor;
+        var room = new FreeSketch(30, 40);
+        room.AddFigure(new(3, 3), new(27, 37), round: false, free: true);
+        room.AddItem(new SketchItem(Tile.Treasure, 10, 10));
+        editor.Reset(room);
+        editor.HeldKeys = () => System.Windows.Forms.Keys.None;
+        ContextMenuStrip? menu = null;
+        editor.OpenMenu = (opened, _) => menu = opened;
+        editor.AskText = (_, _) => "Salão";
+        void Mouse(string name, double x, double y, System.Windows.Forms.MouseButtons button)
+        {
+            var at = System.Drawing.Point.Round(editor.ToScreen(x, y));
+            typeof(SketchEditor).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(
+                editor, [new System.Windows.Forms.MouseEventArgs(button, 1, at.X, at.Y, 0)]);
+        }
+        void Drag(double x, double y, double toX, double toY)
+        {
+            Mouse("OnMouseDown", x, y, System.Windows.Forms.MouseButtons.Left);
+            Mouse("OnMouseMove", toX, toY, System.Windows.Forms.MouseButtons.Left);
+            Mouse("OnMouseUp", toX, toY, System.Windows.Forms.MouseButtons.Left);
+        }
+
+        editor.Tool = SketchTool.Select;
+        var chest = editor.Pieces.Pieces[0].Sources[0];
+        Drag(chest.X, chest.Y, chest.X + 8, chest.Y + 6);
+        var moved = Assert.Single(editor.Sketch.Items);
+        Assert.True(moved.X > chest.X + 6 && moved.Y > chest.Y + 4, $"foi para {moved.X}, {moved.Y}");
+        editor.DeleteSelected();
+        Assert.Empty(editor.Sketch.Items);
+        editor.Undo();
+        Assert.Single(editor.Sketch.Items);
+
+        editor.Tool = SketchTool.Text;
+        Drag(15, 20, 15, 20);
+        Drag(15, 20, 15, 26);
+        var label = Assert.Single(editor.Sketch.Labels);
+        Assert.Equal("Salão", label.Text);
+        Assert.Equal(26, label.Y, 0);
+        Mouse("OnMouseDown", 15, 26, System.Windows.Forms.MouseButtons.Right);
+        Assert.Contains(menu!.Items.Cast<ToolStripItem>(), i => i.Text == SketchEditor.EditLabelText);
+        editor.StepBrush(1);
+        Assert.True(editor.Sketch.Labels[0].Size > 1);
+
+        editor.Tool = SketchTool.Light;
+        Drag(8, 30, 8, 30);
+        Assert.Single(editor.Sketch.Lights);
+        editor.Undo();
+        Assert.Empty(editor.Sketch.Lights);
+
+        var items = new ToolStrip().Items;
+        window.Form.DrawingPane.FillLighting(items);
+        items.Cast<ToolStripItem>().First(i => i.Text == "Noite").PerformClick();
+        Assert.Equal(MapLighting.Presets[^1].Lighting, editor.Sketch.Lighting);
+        editor.Undo();
+        Assert.Equal(MapLighting.Off, editor.Sketch.Lighting);
+    });
+
+    [Fact]
+    public void AsFerramentasSaoBotoesEOEscolhidoTemBarraDeAcoes() => OnWindowThread(folder =>
+    {
+        WriteAutosave(folder, HandDrawing());
+        using var window = new Window(folder);
+        var editor = window.Editor;
+        var grid = window.Form.BrushOptions.Grid;
+
+        foreach (var tool in grid.Tools)
+        {
+            grid.Choose(tool);
+            Assert.Equal(tool, editor.Tool);
+            Assert.Equal(tool, grid.Shown);
+        }
+        window.Form.ChooseProp("flowers");
+        Assert.Null(grid.Shown);
+
+        _ = editor.Handle;
+        editor.Reset(HandDrawing());
+        grid.Choose(SketchTool.Select);
+        var chest = editor.Pieces.Pieces.First(p => p.Sources.Count > 0).Sources[0];
+        var at = System.Drawing.Point.Round(editor.ToScreen(chest.X, chest.Y));
+        foreach (var name in new[] { "OnMouseDown", "OnMouseUp" })
+            typeof(SketchEditor).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(
+                editor, [new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left, 1, at.X, at.Y, 0)]);
+
+        var bar = editor.ChoiceBar!;
+        var before = editor.Sketch.Items.Count;
+        bar.Items.Cast<ToolStripItem>().Single(i => i.Text == SketchEditor.RemoveText).PerformClick();
+        Assert.Equal(before - 1, editor.Sketch.Items.Count);
+        Assert.Null(editor.Selected);
+    });
+
+    [Fact]
     public void ARodaComCtrlEOShiftFuncionamComoNoPhotoshop() => OnWindowThread(folder =>
     {
         using var window = new Window(folder);
@@ -938,21 +1032,24 @@ public sealed class JanelaFormTests
         using var window = new Window(folder);
         var page = window.Form.BrushOptions;
         var list = page.Traps;
-        var all = list.Items.Count;
-        list.CollapsedGroups = ["floor"];
+        var all = list.Found.Count;
+        list.CollapsedGroups = ["plants"];
 
         page.Search.Text = "acido";
 
-        Assert.Equal("Ácido", Assert.Single(list.Items.Cast<System.Windows.Forms.ListViewItem>()).Text);
-        Assert.Equal(["floor"], list.CollapsedGroups); // a busca não muda o que é lembrado
+        Assert.Equal("Ácido", Assert.Single(list.Found).Text);
+        Assert.Equal(["plants"], list.CollapsedGroups); // a busca não muda o que é lembrado
         list.ChooseFirst();
         Assert.Equal("Ácido", window.Editor.TrapKind);
 
         page.Search.Text = "";
 
-        Assert.Equal(all, list.Items.Count);
-        Assert.Equal(["floor"], list.CollapsedGroups);
-        Assert.All(list.Items.Cast<System.Windows.Forms.ListViewItem>(), i => Assert.NotNull(i.Group));
+        Assert.Equal(all, list.Found.Count);
+        Assert.Equal(["plants"], list.CollapsedGroups);
+
+        // Escolher um pincel de uma categoria fechada a abre.
+        window.Form.ChooseProp("flowers");
+        Assert.DoesNotContain("plants", list.CollapsedGroups);
     });
 
     [Fact]

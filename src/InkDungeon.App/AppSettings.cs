@@ -46,6 +46,9 @@ internal sealed record AppSettings
 
     private static IEnumerable<string> LotGroups => MapCatalog.ExtraBrushGroups.Select(g => g.Id);
     public string LastTrap { get; init; } = ""; // vazio = sorteada
+
+    /// <summary>As imagens do próprio usuário que viraram pincel; guarda só os caminhos.</summary>
+    public string[] MyArt { get; init; } = [];
     public bool CanvasGrid { get; init; }
 
     /// <summary>O arquivo do desenho aberto; vazio num desenho ainda não salvo.</summary>
@@ -161,6 +164,7 @@ internal sealed record AppSettings
         // Com tantos pincéis, os grupos de peças mapeadas em lotes abrem sempre recolhidos (a busca os abre).
         CollapsedBrushGroups = (CollapsedBrushGroups ?? ["markers"]).Union(LotGroups).ToArray(),
         LastTrap = LastTrap ?? "",
+        MyArt = (MyArt ?? []).Where(f => f is not null && CustomArt.Accepts(f)).Distinct().ToArray(),
         SketchFile = SketchFile ?? "",
     };
 

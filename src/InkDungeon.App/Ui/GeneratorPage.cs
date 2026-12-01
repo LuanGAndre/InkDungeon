@@ -28,7 +28,7 @@ internal sealed class GeneratorPage : Panel
     private readonly Label _randomSummary = new()
     {
         AutoSize = false, Height = 34, AutoEllipsis = true, Dock = DockStyle.Fill,
-        ForeColor = SystemColors.GrayText, Margin = new Padding(1, 0, 0, 2),
+        ForeColor = Theme.SideDim, Margin = new Padding(1, 0, 0, 2),
     };
     private readonly Button _choose = new() { Text = "Escolher os tipos…", AutoSize = true, Margin = new Padding(0, 0, 0, 2) };
     private readonly ToolTip _tips = new();
@@ -83,6 +83,7 @@ internal sealed class GeneratorPage : Panel
         table.Title("Armadilhas sorteadas");
         table.Full(_randomSummary);
         _tips.SetToolTip(_choose, "Os tipos que o pincel Sorteada e o gerador usam, em rodízio.");
+        Theme.Style(_choose);
         table.Full(_choose);
         Controls.Add(table);
 

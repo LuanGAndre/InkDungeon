@@ -95,6 +95,7 @@ internal sealed partial class SketchEditor
         base.OnSizeChanged(e);
         _zoom = Math.Min(_zoom, MaxZoom);
         ViewMoved();
+        PlaceChoiceBar();
     }
 
     /// <summary>Do desenho (em células) para a tela.</summary>

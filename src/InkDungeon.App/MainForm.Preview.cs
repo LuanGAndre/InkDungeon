@@ -1,4 +1,5 @@
 using InkDungeon.Core;
+using SkiaSharp;
 
 namespace InkDungeon.App;
 
@@ -89,28 +90,76 @@ internal sealed partial class MainForm
     private static ((int CellSize, IReadOnlyList<string> Warnings), Bitmap, bool Empty) Render(
         AppSettings s, FreeSketch sketch, PlacementOptions placement)
     {
+        using var map = PaintMap(s, sketch, placement, int.MaxValue);
+        return ((map.CellSize, map.Warnings), PreviewImage.ToScreen(map.Pixels), sketch.IsEmpty);
+    }
+
+    private static DrawingPixels PaintMap(AppSettings s, FreeSketch sketch, PlacementOptions placement, int largestCell)
+    {
         var painted = sketch.Items.Select(i => i.TrapKind).OfType<string>().Distinct();
         var tileset = s.UseArt ? MapCatalog.CreateTileset(s.Style, s.AssetsFolder, painted) : null;
         // A arte de cada terreno marcado numa sala ou num corredor.
         var terrains = tileset is null
             ? null
             : sketch.Terrains.Select(m => m.Terrain).Distinct()
-                .Select(name => MapCatalog.Presets.FirstOrDefault(p => p.Name == name))
-                .OfType<TerrainPreset>()
-                .ToDictionary(p => p.Name, p => MapCatalog.CreateTileset(
-                    p.Style with { ShowGrid = s.Style.ShowGrid }, s.AssetsFolder));
-        using var map = DrawingRenderer.Paint(sketch, tileset, new DrawingOptions
+                .Select(name => (Name: name, Style: MapCatalog.TerrainStyle(name, s.Style)))
+                .Where(t => t.Style is not null)
+                .ToDictionary(t => t.Name, t => MapCatalog.CreateTileset(
+                    t.Style! with { ShowGrid = s.Style.ShowGrid }, s.AssetsFolder));
+        return DrawingRenderer.Paint(sketch, tileset, new DrawingOptions
         {
             Terrains = terrains,
             // Um mapa 200 x 200 a 64 px passaria do limite de imagem: os quadrados encolhem para caber.
-            CellSize = MapPage.RenderCellSize(sketch.Width, sketch.Height, s.CellSize),
+            CellSize = Math.Min(largestCell, MapPage.RenderCellSize(sketch.Width, sketch.Height, s.CellSize)),
             Seed = s.Seed,
             AutomaticDoors = s.Doors,
             Placement = placement,
             Outline = s.Style.Outline,
         });
+    }
 
-        return ((map.CellSize, map.Warnings), PreviewImage.ToScreen(map.Pixels), sketch.IsEmpty);
+    private const int Cell3D = 48; // mais que isto não aparece em perspectiva e deixa o giro lento
+
+    private bool _opening3D;
+
+    /// <summary>Abre a visão 3D do andar à vista, como ele está agora.</summary>
+    internal async Task Show3D()
+    {
+        if (_opening3D) return;
+        _opening3D = true;
+        try
+        {
+            var settings = ReadSettings();
+            var placement = Editor.Placement;
+            var sketch = Editor.Sketch.Clone();
+            if (sketch.IsEmpty)
+            {
+                Say("Desenhe um mapa antes de abrir a visão 3D.");
+                return;
+            }
+            Say("Montando a visão 3D…");
+            var (ground, cell) = await Task.Run(() =>
+            {
+                using var map = PaintMap(settings, sketch, placement, Cell3D);
+                return (SKImage.FromBitmap(map.Pixels), map.CellSize);
+            });
+            if (IsDisposed)
+            {
+                ground.Dispose();
+                return;
+            }
+            var window = new Window3D(ground, cell, sketch, Scene3D.WallColorFor(settings.Style));
+            window.FormClosed += (_, _) => window.Dispose();
+            Show3DWindow(window);
+        }
+        catch (Exception ex)
+        {
+            if (!IsDisposed) ShowMessage("Visão 3D", ex.Message);
+        }
+        finally
+        {
+            _opening3D = false;
+        }
     }
 
     // ---------- Barra de status ----------

@@ -30,7 +30,7 @@ internal sealed class FormTable : TableLayoutPanel
     public Label Title(string text)
     {
         var label = new Label { Text = text, AutoSize = true, Margin = new Padding(1, 6, 0, 4) };
-        label.Font = new Font(label.Font, FontStyle.Bold);
+        label.Font = Widgets.Condensed(10.5f, FontStyle.Bold);
         Full(label);
         return label;
     }
@@ -43,7 +43,7 @@ internal sealed class FormTable : TableLayoutPanel
             Text = text, AutoSize = true, Margin = new Padding(1, 3, 0, 0),
             MaximumSize = new Size(SidePanel.LogicalWidth - 20, 0),
         };
-        if (muted) label.ForeColor = SystemColors.GrayText;
+        if (muted) label.ForeColor = Theme.SideDim;
         Full(label);
         return label;
     }

@@ -13,6 +13,7 @@ internal static class DrawingPalette
     public static readonly Color Paper = Gdi(CanvasPainter.Paper);
     public static readonly Color Room = Gdi(CanvasPainter.Room);
     public static readonly Color Corridor = Gdi(CanvasPainter.Corridor);
+    public static readonly Color Street = Gdi(CanvasPainter.Street);
     public static readonly Color Wall = Gdi(CanvasPainter.Wall);
     public static readonly Color Ink = Gdi(CanvasPainter.Ink);
 

@@ -27,7 +27,7 @@ internal sealed partial class SketchEditor : Control
     private readonly Stack<Step> _redo = new();
     private readonly Dictionary<SketchTool, int> _sizes = new()
     {
-        [SketchTool.Room] = 3, [SketchTool.Corridor] = 1, [SketchTool.Erase] = 2,
+        [SketchTool.Room] = 3, [SketchTool.Corridor] = 1, [SketchTool.Erase] = 2, [SketchTool.Street] = 3,
     };
 
     private FreeSketch _sketch = new(60, 40);
@@ -54,6 +54,9 @@ internal sealed partial class SketchEditor : Control
 
     /// <summary>O desenho mudou por uma ação do usuário.</summary>
     public event EventHandler? Edited;
+
+    /// <summary>Outro desenho passou a ser mostrado sem ser uma edição.</summary>
+    public event EventHandler? FloorShown;
 
     /// <summary>Um aviso sobre o que uma ação fez além do óbvio.</summary>
     public event EventHandler<string>? Notice;
@@ -169,11 +172,13 @@ internal sealed partial class SketchEditor : Control
         CancelStroke();
         _resizing = null;
         _lineStart = null;
+        ForgetChoice();
         Use(sketch);
         _undo.Clear();
         _redo.Clear();
         ForgetPieces();
         FitView();
+        FloorShown?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Troca o desenho inteiro; dá para desfazer.</summary>
@@ -184,6 +189,7 @@ internal sealed partial class SketchEditor : Control
     {
         CancelStroke();
         if (previous is not null) _lineStart = null; // outro desenho: a linha do Shift não continua nele
+        ForgetChoice();
         Remember(new Step(_sketch, previous));
         Use(sketch);
         Changed();
@@ -293,6 +299,7 @@ internal sealed partial class SketchEditor : Control
         {
             _ghostDelay.Dispose();
             _terrainMenu?.Dispose();
+            _pieceMenu?.Dispose();
             DisposeBitmaps();
             _tagFont?.Dispose();
             _inviteFont?.Dispose();

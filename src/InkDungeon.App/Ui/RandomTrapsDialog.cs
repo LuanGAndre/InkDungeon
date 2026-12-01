@@ -27,7 +27,7 @@ internal sealed class RandomTrapsDialog : Form
             Text = "Usadas pelo pincel Sorteada e pelo gerador; elas se revezam pelo mapa.",
             Dock = DockStyle.Top, Height = 40, Padding = new Padding(10, 6, 10, 0),
         };
-        List = new BrushList(BrushCatalog.AllKinds, checkable: true);
+        List = new BrushList(BrushCatalog.AllKinds);
         var listHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10, 0, 10, 0) };
         listHost.Controls.Add(List);
 

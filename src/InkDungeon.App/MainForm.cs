@@ -78,6 +78,7 @@ internal sealed partial class MainForm : Form
 
         ShowPreviewWindow = window => window.Show();
         ShowDialogFor = dialog => dialog.ShowDialog(this);
+        Show3DWindow = window => window.Show(this);
         ShowMessage = (title, text) => MessageBox.Show(this, text, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         AskForTrapImage = () => BeginInvoke(() => _look.ChooseTrapImage(this));
         AskForPngPath = AskPngPath;
@@ -97,6 +98,9 @@ internal sealed partial class MainForm : Form
     internal Action<Form> ShowPreviewWindow { get; set; }
     internal Func<Form, DialogResult> ShowDialogFor { get; set; }
     internal Action<string, string> ShowMessage { get; set; }
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal Action<Window3D> Show3DWindow { get; set; }
     internal Action AskForTrapImage { get; set; }
     internal Func<string?> AskForPngPath { get; set; }
 
@@ -128,6 +132,7 @@ internal sealed partial class MainForm : Form
         var stored = MapCatalog.SplitTraps(s.Style.Trap).ToHashSet();
         _randomTraps = MapCatalog.Traps.Select(t => t.Name).Where(stored.Contains).ToList();
         _lastTrap = MapCatalog.Traps.Any(t => t.Name == s.LastTrap) ? s.LastTrap : "";
+        foreach (var file in s.MyArt) _brushes.AddArt(file);
         _brushes.Traps.CollapsedGroups = s.CollapsedBrushGroups;
         _side.Page = s.SidePage;
         _sideVisible = s.SidePanelVisible;
@@ -156,6 +161,8 @@ internal sealed partial class MainForm : Form
         _brushes.TrapChosen += (_, kind) => ChooseTrap(kind);
         _brushes.WidthChosen += (_, width) => ChooseWidth(width);
         _brushes.PropChosen += (_, prop) => ChooseProp(prop);
+        _brushes.ImportClicked += (_, _) => ImportArt();
+        _previewPane.ThreeDClicked += async (_, _) => await Show3D();
         _brushes.LinkClicked += (_, _) => BrushLink();
 
         _look.Changed += (_, _) => Changed();
@@ -227,6 +234,7 @@ internal sealed partial class MainForm : Form
         ViewMode = _viewMode,
         SplitRatio = _splitRatio,
         CollapsedBrushGroups = _brushes.Traps.CollapsedGroups,
+        MyArt = [.. _brushes.MyArt],
         LastTrap = _lastTrap,
         CanvasGrid = Editor.ShowGrid,
         SketchFile = _sketchFile,
@@ -313,6 +321,23 @@ internal sealed partial class MainForm : Form
         if (kind == MapCatalog.CustomTrap && _look.TrapFile.Length == 0) AskForTrapImage();
     }
 
+    private void ImportArt()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Imagens que vão virar pincéis", Filter = "Imagens|*.png;*.webp;*.jpg;*.jpeg", Multiselect = true,
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        string? last = null;
+        foreach (var file in dialog.FileNames.Where(CustomArt.Accepts))
+        {
+            _brushes.AddArt(file);
+            last = file;
+        }
+        if (last is not null) ChooseProp(CustomArt.IdOf(last));
+        else ShowMessage("Minha arte", "Escolha imagens PNG, WebP ou JPG guardadas neste computador.");
+    }
+
     /// <summary>Um pincel de planta ou de cidade.</summary>
     internal void ChooseProp(string prop)
     {
@@ -324,8 +349,9 @@ internal sealed partial class MainForm : Form
     private string? BrushKindName => Editor.Tool switch
     {
         SketchTool.Trap => Editor.TrapKind,
-        SketchTool.Prop => MapCatalog.AllPropBrushes
-            .FirstOrDefault(b => b.Id == Editor.PropId)?.Name,
+        SketchTool.Prop => Editor.PropId.StartsWith(CustomArt.Prefix, StringComparison.Ordinal)
+            ? CustomArt.NameOf(Editor.PropId)
+            : MapCatalog.AllPropBrushes.FirstOrDefault(b => b.Id == Editor.PropId)?.Name,
         _ => null,
     };
 

@@ -19,6 +19,12 @@ internal sealed partial class SketchEditor
         /// <summary>Desenhando ou apagando chão com o botão esquerdo.</summary>
         Floor,
 
+        /// <summary>Movendo, girando ou redimensionando o objeto escolhido.</summary>
+        Select,
+
+        /// <summary>Movendo um texto ou uma luz.</summary>
+        Mark,
+
         /// <summary>Pondo objetos com o botão esquerdo.</summary>
         Stamp,
 
@@ -74,6 +80,17 @@ internal sealed partial class SketchEditor
     /// <summary>Um passo na largura do pincel ou da borracha. Não muda no meio de um traço.</summary>
     internal void StepBrush(int step)
     {
+        if (_tool == SketchTool.Select)
+        {
+            ResizeSelected(step * SizeStep);
+            return;
+        }
+        if (Marking)
+        {
+            StepMark(step);
+            return;
+        }
+
         if (!HasSize || _gesture != Gesture.None) return;
         BrushSize += step;
         BrushSizeStepped?.Invoke(this, BrushSize);
@@ -141,6 +158,40 @@ internal sealed partial class SketchEditor
             ? new StrokePoint(seen.Item.X, seen.Item.Y)
             : (StrokePoint?)null;
         SetGhost(null);
+
+        if (_gestureTool is SketchTool.Text or SketchTool.Light)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                MarkDown(at);
+                if (_gesture == Gesture.None) _before = null;
+                return;
+            }
+            _before = null;
+            _mark = MarkAt(at);
+            Invalidate();
+            ShowMarkMenu(e.Location);
+            return;
+        }
+
+        if (_gestureTool == SketchTool.Select)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                _pinned = null;
+                SelectDown(e.Location, at);
+                if (_gesture == Gesture.None) _before = null;
+                return;
+            }
+            if (ItemAt(at) is { } under)
+            {
+                _selected = under;
+                _before = null;
+                Invalidate();
+                ShowPieceMenu(e.Location);
+                return;
+            }
+        }
 
         if (e.Button == MouseButtons.Right)
         {
@@ -214,6 +265,11 @@ internal sealed partial class SketchEditor
             Invalidate();
             return;
         }
+        if (_tool == SketchTool.Select && (HeldKeys() & Keys.Alt) != 0)
+        {
+            if (e.Delta != 0) RotateSelected(Math.Sign(e.Delta) * RotateStep);
+            return;
+        }
         ZoomAt(e.Delta > 0 ? 1.2 : 1 / 1.2, e.Location);
     }
 
@@ -268,6 +324,12 @@ internal sealed partial class SketchEditor
             case Gesture.Sweep:
                 SweepTo(at);
                 break;
+            case Gesture.Select:
+                SelectDrag(at);
+                break;
+            case Gesture.Mark:
+                MarkDrag(at);
+                break;
         }
     }
 
@@ -297,6 +359,11 @@ internal sealed partial class SketchEditor
             case Gesture.Floor when CanvasRules.IsFigure(_gestureTool):
                 changed = _sketch.AddFigure(_stroke[0], last, _gestureTool == SketchTool.Circle, FreeShape);
                 break;
+            case Gesture.Floor when _gestureTool == SketchTool.Street:
+                changed = _sketch.PaintStreet(_stroke, _sizes[_gestureTool]);
+                if (!changed)
+                    Notice?.Invoke(this, "A rua só aparece sobre o chão de fora: pinte-o antes com o pincel Corredor.");
+                break;
             case Gesture.Floor when _gestureTool == SketchTool.Wall:
                 changed = _sketch.PaintWall(_stroke);
                 break;
@@ -308,6 +375,9 @@ internal sealed partial class SketchEditor
                 break;
             case Gesture.RightPending when _sketch.IsFloor(_stroke[0].X, _stroke[0].Y):
                 menuAt = _stroke[0]; // um clique no chão livre: as opções daquela área
+                break;
+            case Gesture.Select or Gesture.Mark:
+                changed = _changedInGesture;
                 break;
             case Gesture.Stamp or Gesture.Sweep:
                 // Foi um clique em cima de uma porta, um baú ou um móvel: agora sim ele troca.
@@ -431,7 +501,7 @@ internal sealed partial class SketchEditor
         }
 
         Vec2 at = ToSketch(_pointer);
-        _removal = CanvasRules.RemovalAt(Pieces, _sketch.Map, at);
+        _removal = _tool == SketchTool.Select || Marking ? null : CanvasRules.RemovalAt(Pieces, _sketch.Map, at);
         if (CanvasRules.ObjectFor(_tool) is null)
         {
             SetGhost(null);
@@ -491,13 +561,14 @@ internal sealed partial class SketchEditor
     // ---------- Teclado ----------
 
     protected override bool IsInputKey(Keys keyData) =>
-        (keyData & Keys.KeyCode) is Keys.Escape or Keys.Space or Keys.Left or Keys.Right or Keys.Up or Keys.Down
+        (keyData & Keys.KeyCode) is Keys.Escape or Keys.Space or Keys.Left or Keys.Right or Keys.Up or Keys.Down or Keys.Delete
         || base.IsInputKey(keyData);
 
     /// <summary>Esc desiste do traço; Espaço segura a mão de mover; setas andam e Home ajusta.</summary>
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (SelectKey(e) || MarkKey(e)) return;
         var step = LogicalToDeviceUnits(e.Shift ? 160 : 40);
         switch (e.KeyCode)
         {

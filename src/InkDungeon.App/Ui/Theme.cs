@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace InkDungeon.App;
 
-/// <summary>As cores da janela: barras escuras, coluna clara e um dourado para o que está escolhido.</summary>
+/// <summary>As cores da janela: tudo escuro em volta do desenho e um dourado para o que está escolhido.</summary>
 internal static class Theme
 {
     public static readonly Color Chrome = Color.FromArgb(37, 35, 40);
@@ -12,10 +12,12 @@ internal static class Theme
     public static readonly Color ChromeDim = Color.FromArgb(122, 117, 126);
     public static readonly Color Accent = Color.FromArgb(222, 164, 54);
     public static readonly Color AccentHover = Color.FromArgb(238, 185, 82);
-    public static readonly Color AccentSoft = Color.FromArgb(250, 232, 190); // o pincel marcado na lista
+    public static readonly Color AccentSoft = Color.FromArgb(86, 70, 38); // sob o ponteiro e o pincel marcado na lista
     public static readonly Color OnAccent = Color.FromArgb(36, 28, 12);
-    public static readonly Color Side = Color.FromArgb(246, 243, 237);
-    public static readonly Color SideLine = Color.FromArgb(214, 207, 194);
+    public static readonly Color Side = Chrome;
+    public static readonly Color SideLine = ChromeLine;
+    public static readonly Color Field = Color.FromArgb(49, 46, 54);      // botões e campos da coluna
+    public static readonly Color SideDim = Color.FromArgb(170, 164, 174); // texto apagado, ainda legível no escuro
     public static readonly Color DrawingBack = Color.FromArgb(58, 55, 62);
     public static readonly Color PreviewBack = Color.FromArgb(27, 26, 30);
     // Avisos na barra escura: o vermelho comum do Windows quase não se lê nela.
@@ -35,14 +37,51 @@ internal static class Theme
     {
         button.FlatStyle = FlatStyle.Flat;
         button.UseVisualStyleBackColor = false;
-        button.BackColor = primary ? Accent : Color.White;
-        button.ForeColor = primary ? OnAccent : Color.FromArgb(40, 36, 32);
+        button.BackColor = primary ? Accent : Field;
+        button.ForeColor = primary ? OnAccent : ChromeText;
         button.FlatAppearance.BorderSize = primary ? 0 : 1;
         button.FlatAppearance.BorderColor = SideLine;
         button.FlatAppearance.CheckedBackColor = Accent;
         button.FlatAppearance.MouseOverBackColor = primary ? AccentHover : AccentSoft;
         button.FlatAppearance.MouseDownBackColor = AccentHover;
     }
+
+    /// <summary>Escurece os campos de uma página: o resto herda as cores da coluna.</summary>
+    public static void Darken(Control root)
+    {
+        switch (root)
+        {
+            case ComboBox combo:
+                (combo.FlatStyle, combo.BackColor, combo.ForeColor) = (FlatStyle.Flat, Field, ChromeText);
+                DarkScrollBars(combo, "DarkMode_CFD");
+                return;
+            case NumericUpDown number:
+                (number.BorderStyle, number.BackColor, number.ForeColor) = (BorderStyle.FixedSingle, Field, ChromeText);
+                DarkScrollBars(number);
+                return;
+            case TextBoxBase box:
+                (box.BackColor, box.ForeColor) = (Field, ChromeText);
+                if (box.BorderStyle != BorderStyle.None) box.BorderStyle = BorderStyle.FixedSingle;
+                return;
+            case LinkLabel link:
+                (link.LinkColor, link.ActiveLinkColor, link.VisitedLinkColor) = (Accent, AccentHover, Accent);
+                break;
+            case ScrollableControl { AutoScroll: true } page:
+                DarkScrollBars(page);
+                break;
+        }
+        foreach (Control child in root.Controls) Darken(child);
+    }
+
+    /// <summary>As barras de rolagem escuras do Windows (antes do Windows 10, nada muda).</summary>
+    public static void DarkScrollBars(Control control, string style = "DarkMode_Explorer")
+    {
+        if (control.IsHandleCreated) _ = SetWindowTheme(control.Handle, style, null);
+        control.HandleCreated += (_, _) => _ = SetWindowTheme(control.Handle, style, null);
+    }
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetWindowTheme(IntPtr window, string name, string? ids);
 
     /// <summary>A barra de título do Windows também escura (Windows 10 em diante; antes, não faz nada).</summary>
     public static void DarkTitleBar(IntPtr window)

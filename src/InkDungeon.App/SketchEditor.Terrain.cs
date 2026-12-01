@@ -8,6 +8,7 @@ namespace InkDungeon.App;
 internal sealed partial class SketchEditor
 {
     internal const string MapTerrain = "O do mapa";
+    internal const string FloorOnlyText = "Trocar só o piso";
     internal const string FurnishRoomText = "Mobiliar esta sala";
     internal const string ClearRoomText = "Limpar esta sala";
     internal const string ClearHallText = "Limpar este corredor";
@@ -51,6 +52,12 @@ internal sealed partial class SketchEditor
         });
         _terrainMenu.Items.Add(new ToolStripSeparator());
         foreach (var preset in MapCatalog.Presets) Option(preset.Name, preset.Name);
+        var floors = Menus.Sub(_terrainMenu.Items, FloorOnlyText);
+        foreach (var floor in MapCatalog.Floors)
+        {
+            var name = MapCatalog.FloorPrefix + floor.Name;
+            Menus.Add(floors.DropDownItems, floor.Name, () => ApplyTerrain(at, name)).Checked = current == name;
+        }
         _terrainMenu.Items.Add(new ToolStripSeparator());
         Option(MapTerrain, null);
 

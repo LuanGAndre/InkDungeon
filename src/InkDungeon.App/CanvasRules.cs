@@ -12,6 +12,18 @@ internal enum SketchTool
     /// <summary>Pinta corredor.</summary>
     Corridor,
 
+    /// <summary>Escolhe um objeto para mover, girar, mudar o tamanho ou a aparência.</summary>
+    Select,
+
+    /// <summary>Escreve e move textos no mapa.</summary>
+    Text,
+
+    /// <summary>Põe e move fontes de luz.</summary>
+    Light,
+
+    /// <summary>Calça uma rua sobre o chão de fora.</summary>
+    Street,
+
     /// <summary>Risca uma parede por dentro da sala.</summary>
     Wall,
 

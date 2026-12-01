@@ -28,8 +28,10 @@ internal sealed partial class SketchEditor
 
         g.SmoothingMode = SmoothingMode.AntiAlias;
         DrawStroke(g, PixelsPerSquare);
+        DrawMarks(g);
+        DrawSelection(g);
         if (HoverText() is { } text) DrawTag(g, text, new PointF(_pointer.X + 14, _pointer.Y + 14));
-        if (_sketch.IsEmpty && _gesture == Gesture.None) DrawInvitation(g);
+        if (_sketch.IsEmpty && _sketch.Labels.Count == 0 && _gesture == Gesture.None) DrawInvitation(g);
     }
 
     private static void Show(Graphics g, Bitmap image)
@@ -119,7 +121,7 @@ internal sealed partial class SketchEditor
         }
 
         // Como no Paint, um círculo do tamanho do pincel acompanha o mouse.
-        if (_hovering && _panFrom is null && !Erasing && _tool is SketchTool.Room or SketchTool.Corridor &&
+        if (_hovering && _panFrom is null && !Erasing && _tool is SketchTool.Room or SketchTool.Corridor or SketchTool.Street &&
             _gesture is Gesture.None or Gesture.Floor)
         {
             var across = scale * _sizes[_tool];
@@ -133,8 +135,12 @@ internal sealed partial class SketchEditor
         g.DrawRectangle(edge, _pointer.X - side / 2, _pointer.Y - side / 2, side, side);
     }
 
-    private Color PaintColor => Color.FromArgb(
-        190, _gestureTool == SketchTool.Corridor ? DrawingPalette.Corridor : DrawingPalette.Room);
+    private Color PaintColor => Color.FromArgb(190, _gestureTool switch
+    {
+        SketchTool.Corridor => DrawingPalette.Corridor,
+        SketchTool.Street => DrawingPalette.Street,
+        _ => DrawingPalette.Room,
+    });
 
     private void DrawPaint(Graphics g, float scale)
     {

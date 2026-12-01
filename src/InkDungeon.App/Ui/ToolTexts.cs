@@ -21,6 +21,10 @@ internal static class ToolTexts
         SketchTool.Room => "Sala",
         SketchTool.Corridor => "Corredor",
         SketchTool.Wall => "Parede",
+        SketchTool.Select => "Selecionar",
+        SketchTool.Text => "Texto",
+        SketchTool.Light => "Luz",
+        SketchTool.Street => "Rua",
         SketchTool.Square => "Quadrado",
         SketchTool.Circle => "Círculo",
         SketchTool.Erase => "Borracha",
@@ -37,6 +41,10 @@ internal static class ToolTexts
     {
         SketchTool.Room => "Pinta sala por onde o mouse passa, como no Paint. Um clique deixa uma bolinha.",
         SketchTool.Corridor => "Pinta corredor por onde o mouse passa, como no Paint.",
+        SketchTool.Select => "Clique num objeto: arraste para mover; a alça de cima gira e a do canto muda o tamanho. Direito: cor, imagem e mais.",
+        SketchTool.Text => "Clique para escrever; arraste um texto para movê-lo. Direito nele: editar, tamanho e cor.",
+        SketchTool.Light => "Clique para pôr uma luz; arraste para movê-la. O efeito aparece na prévia; o botão Cena muda o clima.",
+        SketchTool.Street => "Calça uma rua sobre o chão de fora. Num mapa vazio, o mapa todo vira esse chão.",
         SketchTool.Wall => "Risque a parede dentro da sala. Com Shift, sai reta. Deixe um vão para a passagem.",
         SketchTool.Square => "Arraste de um canto ao outro: sai um quadrado perfeito. Com Shift, um retângulo.",
         SketchTool.Circle => "Arraste de um canto ao outro: sai um círculo perfeito. Com Shift, um oval.",
@@ -57,6 +65,8 @@ internal static class ToolTexts
         var mouse = tool switch
         {
             SketchTool.Pan => null,
+            SketchTool.Text or SketchTool.Light => "Direito: no texto ou na luz, o menu.",
+            SketchTool.Select => "Direito: num objeto, o menu dele; no chão, o menu da sala.",
             SketchTool.Room or SketchTool.Corridor or SketchTool.Square or SketchTool.Circle =>
                 "Direito: no chão, o terreno; num objeto, apaga (arrastado no vazio, o chão).",
             SketchTool.Erase => "Direito: apaga objetos e chão.",

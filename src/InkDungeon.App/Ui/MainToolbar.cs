@@ -11,6 +11,7 @@ internal enum AppCommand
 /// <summary>As ações principais numa barra só.</summary>
 internal sealed class MainToolbar : ToolStrip
 {
+    private const int TitleFrom = 1100; // lógico
     private readonly Dictionary<AppCommand, ToolStripItem> _items = [];
     private readonly List<ToolStripMenuItem> _formats = [];
 
@@ -21,14 +22,24 @@ internal sealed class MainToolbar : ToolStrip
         BackColor = Theme.Chrome;
         Padding = new Padding(8, 5, 8, 5);
 
+        var title = new ToolStripLabel("INK DUNGEON")
+        {
+            Font = Widgets.Condensed(13f, FontStyle.Bold), Margin = new Padding(2, 0, 6, 0),
+            Overflow = ToolStripItemOverflow.Never,
+        };
+        Items.Add(title);
+        // Numa janela estreita o nome sai, para nenhum botão sumir.
+        SizeChanged += (_, _) => title.Visible = Width >= LogicalToDeviceUnits(TitleFrom);
+        _file = new ToolStripLabel { Margin = new Padding(0, 1, 6, 0), Overflow = ToolStripItemOverflow.AsNeeded };
+        Items.Add(_file);
+        Arrow(AppCommand.Undo, "↶", "Desfazer", "Desfazer (Ctrl+Z)");
+        Arrow(AppCommand.Redo, "↷", "Refazer", "Refazer (Ctrl+Y)");
+        Items.Add(new ToolStripSeparator());
         Button(AppCommand.New, "Novo", "Desenho em branco (Ctrl+N). Dá para desfazer.");
         var open = Split(AppCommand.Open, "Abrir…", "Abrir um desenho salvo (Ctrl+O)");
         Entry(open, AppCommand.Recover, "Recuperar desenho anterior…", null);
         var save = Split(AppCommand.Save, "Salvar", "Salvar o desenho (Ctrl+S)");
         Entry(save, AppCommand.SaveAs, "Salvar como…", "Ctrl+Shift+S");
-        Items.Add(new ToolStripSeparator());
-        Button(AppCommand.Undo, "Desfazer", "Desfazer (Ctrl+Z)");
-        Button(AppCommand.Redo, "Refazer", "Refazer (Ctrl+Y)");
         Items.Add(new ToolStripSeparator());
         Generate = Split(AppCommand.Generate, "Gerar mapa", "Mapa aleatório novo (Ctrl+G). Dá para desfazer.");
         foreach (var format in MapFormats.All)
@@ -59,6 +70,20 @@ internal sealed class MainToolbar : ToolStrip
         Button(AppCommand.ShowDrawing, "Desenho", "Só o desenho (Ctrl+1)", right: true);
         Separator(right: true);
         Button(AppCommand.ToggleSidePanel, "Painel", "Mostrar ou ocultar a coluna da esquerda (F4)", right: true);
+    }
+
+    private readonly ToolStripLabel _file;
+
+    /// <summary>O nome do desenho aberto, ao lado do nome do programa.</summary>
+    public void ShowFile(string name) => _file.Text = name.Length > 32 ? name[..31] + "…" : name;
+
+    private void Arrow(AppCommand command, string glyph, string name, string tip)
+    {
+        var button = Button(command, glyph, tip);
+        button.AccessibleName = name;
+        button.Font = new Font("Segoe UI Symbol", 11f);
+        button.Padding = new Padding(1, 0, 1, 0);
+        button.Margin = new Padding(0);
     }
 
     public ToolStripSplitButton Generate { get; }
