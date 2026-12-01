@@ -951,6 +951,8 @@ public sealed class JanelaFormTests
                 editor, [new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left, 1, at.X, at.Y, 0)]);
 
         var bar = editor.ChoiceBar!;
+        editor.DuplicateSelected();
+        Assert.NotNull(editor.Selected); // a cópia continua escolhida (e é ela que a barra de ações usa)
         var before = editor.Sketch.Items.Count;
         bar.Items.Cast<ToolStripItem>().Single(i => i.Text == SketchEditor.RemoveText).PerformClick();
         Assert.Equal(before - 1, editor.Sketch.Items.Count);

@@ -164,7 +164,7 @@ internal sealed partial class SketchEditor
             Notice?.Invoke(this, "Não há chão ao lado para a cópia.");
             return;
         }
-        _selected = copy;
+        _selected = _sketch.Items[^1]; // o desenho guarda a sua própria versão do item
         Remember(new Step(before, null));
         Changed();
     }
