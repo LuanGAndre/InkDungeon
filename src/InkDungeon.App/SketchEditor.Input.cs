@@ -57,7 +57,38 @@ internal sealed partial class SketchEditor
     private (int Revision, SketchTool Tool, string? Kind)? _ghostKey;
     private readonly System.Windows.Forms.Timer _ghostDelay = new() { Interval = 110 };
 
-    private static bool FreeShape => (ModifierKeys & Keys.Shift) != 0;
+    /// <summary>As teclas seguradas; os testes põem as deles.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal Func<Keys> HeldKeys { get; set; } = () => ModifierKeys;
+
+    private bool ShiftHeld => (HeldKeys() & Keys.Shift) != 0;
+
+    private bool FreeShape => ShiftHeld;
+
+    // Onde o último traço terminou: Shift e um clique ligam dali até o clique, como no Photoshop.
+    private StrokePoint? _lineStart;
+
+    /// <summary>A largura do pincel mudou pelo próprio desenho (Ctrl e a roda, ou as teclas [ e ]).</summary>
+    public event EventHandler<int>? BrushSizeStepped;
+
+    /// <summary>Um passo na largura do pincel ou da borracha. Não muda no meio de um traço.</summary>
+    internal void StepBrush(int step)
+    {
+        if (!HasSize || _gesture != Gesture.None) return;
+        BrushSize += step;
+        BrushSizeStepped?.Invoke(this, BrushSize);
+    }
+
+    /// <summary>Um traço de chão, que o Shift pode endireitar.</summary>
+    private bool PaintingLine => _gesture == Gesture.Floor && !CanvasRules.IsFigure(_gestureTool);
+
+    protected override void OnKeyPress(KeyPressEventArgs e)
+    {
+        base.OnKeyPress(e);
+        if (e.KeyChar is not ('[' or ']')) return; // pelo caractere: vale em qualquer teclado
+        StepBrush(e.KeyChar == ']' ? 1 : -1);
+        e.Handled = true;
+    }
 
     /// <summary>Há um traço em andamento.</summary>
     internal bool Drawing => _gesture != Gesture.None;
@@ -177,6 +208,12 @@ internal sealed partial class SketchEditor
     {
         base.OnMouseWheel(e);
         if (e is HandledMouseEventArgs handled) handled.Handled = true;
+        if ((HeldKeys() & Keys.Control) != 0)
+        {
+            if (e.Delta != 0) StepBrush(Math.Sign(e.Delta));
+            Invalidate();
+            return;
+        }
         ZoomAt(e.Delta > 0 ? 1.2 : 1 / 1.2, e.Location);
     }
 
@@ -202,6 +239,15 @@ internal sealed partial class SketchEditor
     private void Drag(StrokePoint at)
     {
         var moved = Vec2.Distance(at, _stroke[^1]) >= PointSpacing;
+        if (PaintingLine && ShiftHeld && Vec2.Distance(at, _stroke[0]) >= PointSpacing)
+        {
+            // Arrastando com Shift sai uma reta deitada ou em pé, a partir de onde o botão desceu.
+            var start = _stroke[0];
+            var flat = Math.Abs(at.X - start.X) >= Math.Abs(at.Y - start.Y);
+            _stroke.RemoveRange(1, _stroke.Count - 1);
+            _stroke.Add(flat ? new StrokePoint(at.X, start.Y) : new StrokePoint(start.X, at.Y));
+            return;
+        }
         if (moved) _stroke.Add(at);
         switch (_gesture)
         {
@@ -229,7 +275,16 @@ internal sealed partial class SketchEditor
     {
         var last = ToSketch(location);
         Drag(last); // o último trecho também conta
-        if (last != _stroke[^1]) _stroke.Add(last);
+        var straight = PaintingLine && ShiftHeld;
+        if (!straight && last != _stroke[^1]) _stroke.Add(last);
+        if (straight && _lineStart is { } from && Vec2.Distance(last, _stroke[0]) < PointSpacing)
+        {
+            var to = _stroke[0];
+            _stroke.Clear();
+            _stroke.Add(from);
+            _stroke.Add(to);
+        }
+        if (PaintingLine) _lineStart = _stroke[^1];
 
         var changed = false;
         Vec2? menuAt = null;

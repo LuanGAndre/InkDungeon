@@ -858,6 +858,60 @@ public sealed class JanelaFormTests
     });
 
     [Fact]
+    public void ARodaComCtrlEOShiftFuncionamComoNoPhotoshop() => OnWindowThread(folder =>
+    {
+        using var window = new Window(folder);
+        var editor = window.Editor;
+        var held = System.Windows.Forms.Keys.None;
+        editor.HeldKeys = () => held;
+        void Send(string name, object args) => typeof(SketchEditor)
+            .GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(editor, [args]);
+        void Mouse(string name, Vec2 spot)
+        {
+            var at = System.Drawing.Point.Round(editor.ToScreen(spot.X, spot.Y));
+            Send(name, new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left, 1, at.X, at.Y, 0));
+        }
+        void Wheel(int delta) => Send(
+            "OnMouseWheel", new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.None, 0, 50, 50, delta));
+
+        editor.Tool = SketchTool.Corridor;
+        var zoomed = editor.ToScreen(10, 10);
+        held = System.Windows.Forms.Keys.Control;
+
+        Wheel(120);
+        Wheel(120);
+        Wheel(120);
+
+        Assert.Equal(4, editor.BrushSize);
+        Assert.Equal(zoomed, editor.ToScreen(10, 10)); // com Ctrl a roda não aproxima
+        Send("OnKeyPress", new System.Windows.Forms.KeyPressEventArgs('['));
+        Assert.Equal(3, editor.BrushSize);
+        for (var k = 0; k < 40; k++) Wheel(120);
+        Assert.Equal(SketchEditor.MaxBrushSize, editor.BrushSize);
+        for (var k = 0; k < 40; k++) Wheel(-120);
+        Assert.Equal(1, editor.BrushSize);
+
+        held = System.Windows.Forms.Keys.None;
+        Wheel(120);
+        Assert.NotEqual(zoomed, editor.ToScreen(10, 10));
+
+        // Shift arrastando torto: reta deitada. Shift e um clique: liga do fim dela até o clique.
+        held = System.Windows.Forms.Keys.Shift;
+        Mouse("OnMouseDown", new Vec2(5, 8));
+        Mouse("OnMouseMove", new Vec2(15, 11));
+        Mouse("OnMouseUp", new Vec2(15, 11));
+        var line = editor.Sketch.Shapes[^1].Points;
+        Assert.Equal(2, line.Count);
+        Assert.Equal(line[0].Y, line[1].Y, 6);
+
+        Mouse("OnMouseDown", new Vec2(15, 20));
+        Mouse("OnMouseUp", new Vec2(15, 20));
+        var joined = editor.Sketch.Shapes[^1].Points;
+        Assert.Equal(line[1], joined[0]);
+        Assert.InRange(joined[^1].Y, 19.8, 20.2);
+    });
+
+    [Fact]
     public void OAmbienteDosMoveisSegueOTerrenoAteSerEscolhidoAMao() => OnWindowThread(folder =>
     {
         using var window = new Window(folder, Window.Defaults with { Furnishing = "Caverna natural" });

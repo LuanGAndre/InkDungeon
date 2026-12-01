@@ -44,6 +44,7 @@ internal static class Shortcuts
         [Keys.Control | Keys.Z] = new KeyAction.Run(AppCommand.Undo),
         [Keys.Control | Keys.Y] = new KeyAction.Run(AppCommand.Redo),
         [Keys.Control | Keys.Shift | Keys.Z] = new KeyAction.Run(AppCommand.Redo),
+        [Keys.Control | Keys.Alt | Keys.Z] = new KeyAction.Run(AppCommand.Undo), // como no Photoshop
         [Keys.R] = new KeyAction.Pick(SketchTool.Room),
         [Keys.C] = new KeyAction.Pick(SketchTool.Corridor),
         [Keys.B] = new KeyAction.Pick(SketchTool.Erase),
@@ -74,6 +75,9 @@ internal static class Shortcuts
         ("Desenho", "Q  O", "Quadrado e círculo perfeitos (com Shift, retângulo e oval)"),
         ("Desenho", "A", "Voltar ao último pincel de armadilha"),
         ("Desenho", "1  2  3  5", "Largura do pincel ou da borracha"),
+        ("Desenho", "[  ]  ou  Ctrl+Roda", "Diminuir e aumentar o pincel ou a borracha (até 20)"),
+        ("Desenho", "Shift+Clique", "Linha reta do fim do último traço até o clique"),
+        ("Desenho", "Shift+Arrastar", "Traço reto, deitado ou em pé"),
         ("Desenho", "Ctrl+Z / Ctrl+Y", "Desfazer / refazer"),
         ("Desenho", "Esc", "Desistir do traço em andamento"),
         ("Mouse", "Botão direito", "Apaga o destacado (numa cerca ou tesouro, um por vez)"),

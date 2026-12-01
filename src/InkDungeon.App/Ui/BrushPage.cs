@@ -11,6 +11,7 @@ internal sealed class BrushPage : TableLayoutPanel
 
     private readonly Dictionary<int, RadioButton> _widths = [];
     private readonly FlowLayoutPanel _widthRow = Row();
+    private readonly Label _widthLabel = new() { Text = "Largura", AutoSize = true, Margin = new Padding(1, 7, 6, 0) };
     private readonly Label _tip = new()
     {
         AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(1, 4, 1, 0),
@@ -24,7 +25,7 @@ internal sealed class BrushPage : TableLayoutPanel
         Padding = new Padding(8, 6, 8, 6);
         ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        _widthRow.Controls.Add(new Label { Text = "Largura", AutoSize = true, Margin = new Padding(1, 7, 6, 0) });
+        _widthRow.Controls.Add(_widthLabel);
         foreach (var width in Widths)
         {
             var button = Toggle(width.ToString());
@@ -126,6 +127,8 @@ internal sealed class BrushPage : TableLayoutPanel
             tool == SketchTool.Prop ? prop : null);
         Traps.ShowChoice(_shown.Kind, _shown.Tool, _shown.Prop);
         _widthRow.Enabled = width is not null;
+        // Fora dos botões (pela roda ou pelas teclas [ e ]), o número é o que mostra a largura.
+        _widthLabel.Text = width is { } wide && !_widths.ContainsKey(wide) ? $"Largura {wide}" : "Largura";
         foreach (var (key, button) in _widths) button.Checked = key == width;
         _tip.Text = tip;
         _link.Text = link ?? "";

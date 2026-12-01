@@ -145,6 +145,11 @@ internal sealed partial class MainForm : Form
         Editor.Edited += (_, _) => Changed();
         Editor.Hovered += (_, hover) => ShowCursor(hover);
         Editor.Notice += (_, message) => Say(message);
+        Editor.BrushSizeStepped += (_, width) =>
+        {
+            ShowTool();
+            Say($"Largura: {width}");
+        };
         _drawing.MoveClicked += (_, _) => TogglePan();
 
         _brushes.ToolChosen += (_, tool) => Choose(tool);

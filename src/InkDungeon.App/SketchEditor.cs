@@ -18,6 +18,7 @@ internal sealed record EditorContext(int Seed, string File, string? SavedJson);
 internal sealed partial class SketchEditor : Control
 {
     private const int MaxUndo = 100;
+    internal const int MaxBrushSize = 20;
 
     /// <param name="Context">Só nas ações que trocam a semente ou o arquivo (novo, abrir, gerar).</param>
     private sealed record Step(FreeSketch Sketch, EditorContext? Context);
@@ -119,7 +120,7 @@ internal sealed partial class SketchEditor : Control
         get => _sizes.GetValueOrDefault(_tool, 1);
         set
         {
-            if (HasSize) _sizes[_tool] = Math.Max(1, value);
+            if (HasSize) _sizes[_tool] = Math.Clamp(value, 1, MaxBrushSize);
             Invalidate();
         }
     }
@@ -167,6 +168,7 @@ internal sealed partial class SketchEditor : Control
     {
         CancelStroke();
         _resizing = null;
+        _lineStart = null;
         Use(sketch);
         _undo.Clear();
         _redo.Clear();
@@ -181,6 +183,7 @@ internal sealed partial class SketchEditor : Control
     public void Replace(FreeSketch sketch, EditorContext? previous = null)
     {
         CancelStroke();
+        if (previous is not null) _lineStart = null; // outro desenho: a linha do Shift não continua nele
         Remember(new Step(_sketch, previous));
         Use(sketch);
         Changed();
