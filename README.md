@@ -16,7 +16,12 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 - **Terreno por área:** o botão direito numa sala ou num corredor abre as opções de terreno só dali (inclusive **Esgoto**, com canal de água).
 - **Salas com seções:** o botão direito numa sala sem móveis tem **Dividir em seções**: paredes por dentro, em arranjo sorteado e com passagens, e ela continua uma sala só. O pincel **Parede** (W) risca uma parede onde você quiser (com **Shift**, reta). **Tirar as paredes internas** devolve a sala inteira.
 - **Gerar mapa** sorteia masmorras, cavernas, catacumbas, templos, fortalezas, tavernas e ruínas.
-- **Vila:** o terreno **Vila** (ou o formato **Vila ou cidade**) gera ruas, praça e casas mobiliadas, com porta para a rua; mapas maiores viram cidade.
+- **Vila:** o terreno **Vila** (ou o formato **Vila ou cidade**) gera ruas, praça de feira, jardins e blocos de casas mobiliadas, com vários cômodos e pisos diferentes; mapas maiores viram cidade.
+- **Editar peças:** com **Selecionar** (V), mova, gire, redimensione, tinja, troque a imagem ou duplique qualquer objeto, e organize em **camadas**.
+- **Texto, luz e clima:** textos no mapa, fontes de luz e o menu **Cena** (manhã, dia, entardecer, noite, sombras e grade hexagonal).
+- **Andares:** vários andares no mesmo arquivo, pelo botão **Andares**.
+- **Minha arte:** suas imagens viram pincéis (200 pixels = 1 quadrado); o programa guarda só o caminho delas.
+- **Visão 3D:** o botão **3D** da prévia levanta as paredes; os móveis continuam chatos.
 - **Mobiliar** põe móveis nas salas conforme o ambiente (taverna, porão, cripta, templo, caverna...), que segue o terreno ou é escolhido na página Gerador.
 - **Contorno na prévia:** paredes retas (construção) ou irregulares (caverna), sem mudar o desenho.
 - Salva o desenho (`.inkdungeon.json`) e exporta o mapa em PNG.
@@ -25,9 +30,11 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 
 | Tecla | Ação |
 |---|---|
+| V, X, L | Selecionar, Texto, Luz |
 | R, C, B | Sala, Corredor, Borracha |
 | Q, O | Quadrado, Círculo |
 | W | Parede por dentro da sala |
+| U | Rua sobre o chão de fora |
 | P, T, E, S | Porta, Baú, Entrada, Saída |
 | 1, 2, 3, 5 | Largura do pincel |
 | [ e ], Ctrl+Roda | Diminuir e aumentar o pincel |
