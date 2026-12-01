@@ -12,6 +12,9 @@ internal enum SketchTool
     /// <summary>Pinta corredor.</summary>
     Corridor,
 
+    /// <summary>Risca uma parede por dentro da sala.</summary>
+    Wall,
+
     /// <summary>Sala quadrada, arrastada de um canto ao outro (com Shift, retângulo).</summary>
     Square,
 

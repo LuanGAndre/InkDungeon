@@ -23,6 +23,12 @@ public enum ShapeKind
 
     /// <summary>Sala pintada: uma linha com largura, como no Paint.</summary>
     RoomBrush,
+
+    /// <summary>Parede riscada por dentro: uma linha fina que volta a ser rocha.</summary>
+    Wall,
+
+    /// <summary>Rua de vila: só pintura por cima do chão de fora. Não é chão à parte nem ganha parede.</summary>
+    Street,
 }
 
 /// <summary>Uma forma desenhada, em células.</summary>
@@ -175,6 +181,31 @@ public sealed partial class FreeSketch
     public FloorMap Map => Geometry.Map;
 
     public bool IsFloor(double x, double y) => Geometry.Floor.Contains((float)x, (float)y);
+
+    /// <summary>Onde as ruas aparecem: o desenho delas, só sobre o chão de fora. Quem recebe descarta.</summary>
+    public SKPath Streets()
+    {
+        var streets = new SKPath();
+        foreach (var shape in _shapes.Where(s => s.Kind == ShapeKind.Street))
+        {
+            using var outline = GeometryBuilder.Outline(shape);
+            if (streets.Op(outline, SKPathOp.Union) is not { } joined) continue;
+            streets.Dispose();
+            streets = joined;
+        }
+        if (streets.IsEmpty) return streets;
+        var outdoors = streets.Op(Geometry.Corridors, SKPathOp.Intersect) ?? new SKPath();
+        streets.Dispose();
+        return outdoors;
+    }
+
+    /// <summary>
+    /// Num mapa com ruas (vila ao ar livre), a beirada do mapa não é parede: o chão só acaba ali.
+    /// </summary>
+    internal bool IsOpenEdge(IReadOnlyList<Vec2> loop) =>
+        _shapes.Any(s => s.Kind == ShapeKind.Street) && loop.All(p =>
+            Math.Abs(p.X - Border) < 0.05 || Math.Abs(p.X - (Width - Border)) < 0.05 ||
+            Math.Abs(p.Y - Border) < 0.05 || Math.Abs(p.Y - (Height - Border)) < 0.05);
     public bool IsRoom(double x, double y) => Geometry.Rooms.Contains((float)x, (float)y);
 
     /// <summary>Os contornos de todo o chão, como listas de pontos fechadas (buracos incluídos).</summary>
@@ -242,7 +273,7 @@ public sealed partial class FreeSketch
     {
         _shapes.Add(shape);
         _geometry = null;
-        if (shape.Kind is not (ShapeKind.Erase or ShapeKind.Rock)) return;
+        if (shape.Kind is not (ShapeKind.Erase or ShapeKind.Rock or ShapeKind.Wall)) return;
 
         // Quem está na área apagada some junto. Só ali (onde a união das formas deixou de ter
         // chão): o conserto do contorno nunca tira objetos de lugar nenhum.

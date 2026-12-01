@@ -92,6 +92,7 @@ internal sealed class BrushPage : TableLayoutPanel
     [
         new("floor", "Chão", SketchTool.Room, "Sala (R)", DrawingPalette.Room),
         new("floor", "Chão", SketchTool.Corridor, "Corredor (C)", DrawingPalette.Corridor),
+        new("floor", "Chão", SketchTool.Wall, "Parede (W)", DrawingPalette.Ink),
         new("floor", "Chão", SketchTool.Square, "Quadrado (Q)", DrawingPalette.Room),
         new("floor", "Chão", SketchTool.Circle, "Círculo (O)", DrawingPalette.Room),
         new("floor", "Chão", SketchTool.Erase, "Borracha (B)", Color.White),

@@ -854,6 +854,12 @@ public sealed class JanelaFormTests
         Assert.True(editor.Sketch.Shapes[^1].Brush);
         Assert.True(editor.Sketch.IsFloor(10, 25));
         editor.Undo();
+
+        Drag(SketchTool.Wall, new Vec2(8, 4), new Vec2(8, 12));
+
+        Assert.Equal(ShapeKind.Wall, editor.Sketch.Shapes[^1].Kind);
+        Assert.False(editor.Sketch.IsFloor(8, 7));
+        editor.Undo();
         Assert.Single(editor.Sketch.Shapes);
     });
 

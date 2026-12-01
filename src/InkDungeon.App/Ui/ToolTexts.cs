@@ -20,6 +20,7 @@ internal static class ToolTexts
     {
         SketchTool.Room => "Sala",
         SketchTool.Corridor => "Corredor",
+        SketchTool.Wall => "Parede",
         SketchTool.Square => "Quadrado",
         SketchTool.Circle => "Círculo",
         SketchTool.Erase => "Borracha",
@@ -36,6 +37,7 @@ internal static class ToolTexts
     {
         SketchTool.Room => "Pinta sala por onde o mouse passa, como no Paint. Um clique deixa uma bolinha.",
         SketchTool.Corridor => "Pinta corredor por onde o mouse passa, como no Paint.",
+        SketchTool.Wall => "Risque a parede dentro da sala. Com Shift, sai reta. Deixe um vão para a passagem.",
         SketchTool.Square => "Arraste de um canto ao outro: sai um quadrado perfeito. Com Shift, um retângulo.",
         SketchTool.Circle => "Arraste de um canto ao outro: sai um círculo perfeito. Com Shift, um oval.",
         SketchTool.Erase => "Arraste para apagar o chão. O que ficar sem chão some junto.",

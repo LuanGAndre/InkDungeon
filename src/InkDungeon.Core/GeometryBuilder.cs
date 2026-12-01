@@ -358,7 +358,9 @@ internal static class GeometryBuilder
 
         foreach (var shape in shapes)
         {
-            if (shape.Kind is ShapeKind.Erase or ShapeKind.Rock)
+            if (shape.Kind == ShapeKind.Street) continue; // só pintura
+
+            if (shape.Kind is ShapeKind.Erase or ShapeKind.Rock or ShapeKind.Wall)
             {
                 AddUnions();
                 erasers.Add(Outline(shape));
@@ -489,7 +491,7 @@ internal static class GeometryBuilder
             ? StrokeRecognizer.Simplify(shape.Points, EraserTolerance)
             : shape.Points;
         var points = stroke.Select(p => new SKPoint((float)p.X, (float)p.Y)).ToArray();
-        var width = (float)Math.Max(0.5, shape.Width);
+        var width = (float)Math.Max(shape.Kind == ShapeKind.Wall ? 0.1 : 0.5, shape.Width);
 
         if (shape.Kind is ShapeKind.Room or ShapeKind.CorridorArea or ShapeKind.Rock)
         {

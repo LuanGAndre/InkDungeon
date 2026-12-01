@@ -12,7 +12,7 @@ internal sealed partial class SketchEditor
     internal const string ClearRoomText = "Limpar esta sala";
     internal const string ClearHallText = "Limpar este corredor";
     internal const string DivideRoomText = "Dividir em seções";
-    internal const string RemoveSectionsText = "Tirar as seções";
+    internal const string RemoveSectionsText = "Tirar as paredes internas";
 
     /// <summary>O ambiente escolhido na página Gerador, para mobiliar uma sala.</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -139,7 +139,7 @@ internal sealed partial class SketchEditor
 
         Remember(new Step(before, null));
         Changed();
-        Notice?.Invoke(this, "Seções tiradas. Ctrl+Z desfaz.");
+        Notice?.Invoke(this, "Paredes internas tiradas. Ctrl+Z desfaz.");
     }
 
     // A área inteira muda, e o desfazer volta.

@@ -56,14 +56,10 @@ public sealed partial class FreeSketch
         if (walls.Count == 0) return false;
 
         // Tocha, estandarte ou estante presos numa parede que sai ficariam soltos no ar.
-        foreach (var wall in walls)
-        {
-            double left = wall.Points.Min(p => p.X), right = wall.Points.Max(p => p.X);
-            double top = wall.Points.Min(p => p.Y), bottom = wall.Points.Max(p => p.Y);
-            _items.RemoveAll(i => i.Type == Tile.Decor &&
-                                  DecorCatalog.Find(i.Prop)?.Anchor is DecorAnchor.Wall or DecorAnchor.WallMount &&
-                                  i.X > left - 0.6 && i.X < right + 0.6 && i.Y > top - 0.6 && i.Y < bottom + 0.6);
-        }
+        var along = walls.SelectMany(Along).ToList();
+        _items.RemoveAll(i => i.Type == Tile.Decor &&
+                              DecorCatalog.Find(i.Prop)?.Anchor is DecorAnchor.Wall or DecorAnchor.WallMount &&
+                              along.Any(p => Vec2.Distance(p, new Vec2(i.X, i.Y)) < 0.75));
         _shapes.RemoveAll(walls.Contains);
         _geometry = null;
         return true;
@@ -76,10 +72,60 @@ public sealed partial class FreeSketch
         if (area is null || !IsRoom(x, y)) return [];
         using var pen = new SkiaSharp.SKPaint { Style = SkiaSharp.SKPaintStyle.Stroke, StrokeWidth = 0.7f };
         using var rim = pen.GetFillPath(area);
+        bool Beside(double px, double py) => rim?.Contains((float)px, (float)py) == true;
+        // Uma parede riscada pode ser curva: o meio dela cairia no chão. Basta um trecho encostar na sala.
         return _shapes
-            .Where(s => s.Partition &&
-                        rim?.Contains((float)s.Points.Average(p => p.X), (float)s.Points.Average(p => p.Y)) == true)
+            .Where(s => s.Partition && (s.Kind == ShapeKind.Wall
+                ? Along(s).Any(p => Beside(p.X, p.Y))
+                : Beside(s.Points.Average(p => p.X), s.Points.Average(p => p.Y))))
             .ToList();
+    }
+
+    /// <summary>Pontos ao longo da linha de uma parede (ou da volta dela), a cada 0,2 quadrado.</summary>
+    private static IEnumerable<Vec2> Along(SketchShape shape)
+    {
+        var count = shape.Points.Count;
+        var last = shape.Kind == ShapeKind.Wall ? count - 1 : count;
+        for (var i = 0; i < last; i++)
+        {
+            Vec2 a = shape.Points[i], b = shape.Points[(i + 1) % count];
+            var steps = Math.Max(1, (int)Math.Ceiling(Vec2.Distance(a, b) / 0.2));
+            for (var k = 0; k <= steps; k++) yield return Vec2.Lerp(a, b, (double)k / steps);
+        }
+    }
+
+    /// <summary>
+    /// Risca uma parede por onde o traço passou. Entra e sai com as paredes de seção. False se foi curto demais
+    /// ou se não passou por chão nenhum.
+    /// </summary>
+    public bool PaintWall(IReadOnlyList<StrokePoint> stroke)
+    {
+        if (stroke.Count < 2) return false;
+        var points = stroke.Count > 2 ? StrokeRecognizer.Simplify(stroke, PaintTolerance) : stroke;
+        var wall = new SketchShape(
+            ShapeKind.Wall, points.ToList(), PartitionThickness,
+            Exact: _shapes.All(s => s.Exact), Partition: true, Brush: true);
+        var length = 0.0;
+        for (var i = 1; i < points.Count; i++) length += Vec2.Distance(points[i - 1], points[i]);
+        // Um clique sem arraste deixaria só um pontinho de pedra.
+        if (length < 0.5 || !Along(wall).Any(p => IsFloor(p.X, p.Y))) return false;
+
+        var marks = _terrains.ToList();
+        Add(wall);
+        KeepMarks(marks);
+        return true;
+    }
+
+    /// <summary>A marca de terreno que ficou debaixo de uma parede passa para o lado, na mesma sala.</summary>
+    private void KeepMarks(List<TerrainMark> before)
+    {
+        foreach (var lost in before.Except(_terrains).ToList())
+            foreach (var (dx, dy) in new[] { (0.6, 0.0), (-0.6, 0.0), (0.0, 0.6), (0.0, -0.6) })
+            {
+                if (!IsRoom(lost.X + dx, lost.Y + dy)) continue;
+                _terrains.Add(lost with { X = lost.X + dx, Y = lost.Y + dy });
+                break;
+            }
     }
 
     /// <summary>
@@ -112,15 +158,7 @@ public sealed partial class FreeSketch
         var exact = _shapes.All(s => s.Exact);
         foreach (var wall in walls)
             Add(new SketchShape(ShapeKind.Rock, wall, Exact: exact, Partition: true));
-
-        // A marca de terreno que ficou debaixo de uma parede passa para o lado, na mesma sala.
-        foreach (var lost in marks.Except(_terrains))
-            foreach (var (dx, dy) in new[] { (0.6, 0.0), (-0.6, 0.0), (0.0, 0.6), (0.0, -0.6) })
-            {
-                if (!IsRoom(lost.X + dx, lost.Y + dy)) continue;
-                _terrains.Add(lost with { X = lost.X + dx, Y = lost.Y + dy });
-                break;
-            }
+        KeepMarks(marks);
         return true;
     }
 

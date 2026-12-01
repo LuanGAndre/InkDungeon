@@ -297,6 +297,9 @@ internal sealed partial class SketchEditor
             case Gesture.Floor when CanvasRules.IsFigure(_gestureTool):
                 changed = _sketch.AddFigure(_stroke[0], last, _gestureTool == SketchTool.Circle, FreeShape);
                 break;
+            case Gesture.Floor when _gestureTool == SketchTool.Wall:
+                changed = _sketch.PaintWall(_stroke);
+                break;
             case Gesture.Floor:
                 changed = _sketch.PaintStroke(_stroke, _sizes[_gestureTool], CanvasRules.BrushKind(_gestureTool));
                 break;

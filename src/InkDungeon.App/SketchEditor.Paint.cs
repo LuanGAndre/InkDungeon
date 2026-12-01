@@ -114,6 +114,7 @@ internal sealed partial class SketchEditor
         else if (_gesture == Gesture.Floor && !Erasing && _stroke.Count > 0)
         {
             if (CanvasRules.IsFigure(_gestureTool)) DrawFigure(g);
+            else if (_gestureTool == SketchTool.Wall) DrawWall(g, scale);
             else DrawPaint(g, scale);
         }
 
@@ -150,6 +151,16 @@ internal sealed partial class SketchEditor
             LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round,
         };
         g.DrawLines(pen, points);
+    }
+
+    private void DrawWall(Graphics g, float scale)
+    {
+        if (_stroke.Count < 2) return;
+        using var pen = new Pen(DrawingPalette.Ink, Math.Max(3f, scale * 0.3f))
+        {
+            LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round,
+        };
+        g.DrawLines(pen, OnScreen(_stroke));
     }
 
     private void DrawFigure(Graphics g)
