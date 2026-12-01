@@ -14,8 +14,9 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 - **Biblioteca inteira:** toda imagem da biblioteca tem pincel; os grupos “Biblioteca” usam os nomes das pastas, em inglês, e ficam fora do Mobiliar.
 - **Acervo:** mais de mil pincéis por tema nos grupos “Acervo” (use a busca); cada um sorteia entre as imagens da mesma família.
 - **Terreno por área:** o botão direito numa sala ou num corredor abre as opções de terreno só dali (inclusive **Esgoto**, com canal de água).
-- **Salas com seções:** o botão direito numa sala sem móveis tem **Dividir em seções**: paredes por dentro, em arranjo sorteado e com passagens, e ela continua uma sala só. **Tirar as seções** devolve a sala inteira.
+- **Salas com seções:** o botão direito numa sala sem móveis tem **Dividir em seções**: paredes por dentro, em arranjo sorteado e com passagens, e ela continua uma sala só. O pincel **Parede** (W) risca uma parede onde você quiser (com **Shift**, reta). **Tirar as paredes internas** devolve a sala inteira.
 - **Gerar mapa** sorteia masmorras, cavernas, catacumbas, templos, fortalezas, tavernas e ruínas.
+- **Vila:** o terreno **Vila** (ou o formato **Vila ou cidade**) gera ruas, praça e casas mobiliadas, com porta para a rua; mapas maiores viram cidade.
 - **Mobiliar** põe móveis nas salas conforme o ambiente (taverna, porão, cripta, templo, caverna...), que segue o terreno ou é escolhido na página Gerador.
 - **Contorno na prévia:** paredes retas (construção) ou irregulares (caverna), sem mudar o desenho.
 - Salva o desenho (`.inkdungeon.json`) e exporta o mapa em PNG.
@@ -26,6 +27,7 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 |---|---|
 | R, C, B | Sala, Corredor, Borracha |
 | Q, O | Quadrado, Círculo |
+| W | Parede por dentro da sala |
 | P, T, E, S | Porta, Baú, Entrada, Saída |
 | 1, 2, 3, 5 | Largura do pincel |
 | [ e ], Ctrl+Roda | Diminuir e aumentar o pincel |
