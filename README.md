@@ -4,7 +4,7 @@
 
 Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windows. Você desenha em cores à esquerda e vê o mapa com a arte à direita.
 
-![Demonstração do Ink Dungeon](docs/ink-dungeon-demo.gif)
+![Uma taverna do zero ao 3D no Ink Dungeon](docs/ink-dungeon-demo.gif)
 
 ## O que faz
 
@@ -15,7 +15,7 @@ Editor de mapas de masmorra desenhados à mão livre, em C# (.NET 8), para Windo
 - **Acervo:** mais de mil pincéis por tema nos grupos “Acervo” (use a busca); cada um sorteia entre as imagens da mesma família.
 - **Terreno por área:** o botão direito numa sala ou num corredor abre as opções de terreno só dali (inclusive **Esgoto**, com canal de água).
 - **Salas com seções:** o botão direito numa sala sem móveis tem **Dividir em seções**: paredes por dentro, em arranjo sorteado e com passagens, e ela continua uma sala só. O pincel **Parede** (W) risca uma parede onde você quiser (com **Shift**, reta). **Tirar as paredes internas** devolve a sala inteira.
-- **Gerar mapa** sorteia masmorras, cavernas, catacumbas, templos, fortalezas, tavernas e ruínas.
+- **Gerar mapa** sorteia masmorras, cavernas, catacumbas, templos, fortalezas, tavernas e ruínas; cada semente tem o seu jeito (tamanho das salas, formas, tipos de ambiente, verde da vila).
 - **Vila:** o terreno **Vila** (ou o formato **Vila ou cidade**) gera ruas, praça de feira, jardins e blocos de casas mobiliadas, com vários cômodos e pisos diferentes; mapas maiores viram cidade.
 - **Editar peças:** com **Selecionar** (V), mova, gire, redimensione, tinja, troque a imagem ou duplique qualquer objeto, e organize em **camadas**.
 - **Texto, luz e clima:** textos no mapa, fontes de luz e o menu **Cena** (manhã, dia, entardecer, noite, sombras e grade hexagonal).
