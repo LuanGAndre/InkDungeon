@@ -47,8 +47,19 @@ internal static class DungeonLayout
     {
         var layout = new Layout { Width = o.Width, Height = o.Height, Style = LayoutStyle.Dungeon, DoorChance = 0.7 };
         var margin = Math.Min(o.Width, o.Height) >= 24 ? 2 : 1;
-        Fill(layout, new CellRect(margin, margin, o.Width - margin, o.Height - margin),
-            new RegionOptions { AreaSize = o.AreaSize, ExtraCorridorChance = o.ExtraCorridorChance }, rng);
+        // O jeito desta masmorra: salas maiores ou menores, mais ou menos salões, voltas e formas, sorteados
+        // em torno do que foi pedido. Sem isto todas as sementes saem com a mesma cara.
+        var taste = new RegionOptions
+        {
+            AreaSize = Math.Clamp((int)Math.Round(o.AreaSize * rng.Uniform(0.75, 1.3)), 6, 40),
+            ExtraCorridorChance = Math.Clamp(o.ExtraCorridorChance * rng.Uniform(0.3, 2.2), 0, 0.9),
+            GreatChance = rng.Uniform(0.03, 0.3),
+            JunctionChance = rng.Uniform(0, 0.2),
+            WideMainChance = rng.Uniform(0.2, 0.9),
+        };
+        foreach (var shape in new[] { "retangular", "chanfrada", "octogonal", "redonda", "cruz", "em L", "com nichos", "com abside" })
+            layout.ShapeTaste[shape] = Math.Exp(rng.Uniform(Math.Log(0.3), Math.Log(2.6)));
+        Fill(layout, new CellRect(margin, margin, o.Width - margin, o.Height - margin), taste, rng);
         return layout;
     }
 
@@ -318,6 +329,9 @@ internal static class DungeonLayout
         var free = Enum.GetValues<Side>().Where(s => !used.Contains(s)).ToList();
         var apseSides = free.Where(s => s is Side.Left or Side.Right ? w >= 7 && h >= 5 : h >= 7 && w >= 5).ToList();
         if (apseSides.Count > 0) options.Add(("com abside", 6));
+
+        for (var k = 0; k < options.Count; k++)
+            options[k] = (options[k].Item1, options[k].Item2 * layout.ShapeTaste.GetValueOrDefault(options[k].Item1, 1));
 
         for (var tries = 0; tries < 6; tries++)
         {

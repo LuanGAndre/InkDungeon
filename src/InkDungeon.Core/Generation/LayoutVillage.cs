@@ -26,6 +26,44 @@ internal static class VillageLayout
 
     private enum Side { North, East, South, West }
 
+    private enum Plaza { None, Fountain, Market }
+
+    /// <summary>
+    /// O jeito de cada vila, sorteado da semente: umas são densas e em blocos, outras ralas e verdes; algumas têm
+    /// praça com fonte, outras só feira, outras nenhuma. Sem isto todas saem do mesmo molde.
+    /// </summary>
+    private sealed class Mood
+    {
+        public Mood(GenRng rng, int width, int height)
+        {
+            Blocky = rng.Uniform(0.25, 0.95);
+            Gardens = rng.Uniform(0.03, 0.4);
+            Green = rng.Uniform(0.2, 1.8);
+            Jitter = rng.Between(1, 5);
+            MainWidth = rng.Uniform(2.4, 4.2);
+            SideWidth = rng.Uniform(1.8, 3);
+            var roll = rng.NextDouble();
+            Kind = roll < 0.2 ? Plaza.None : roll < 0.75 ? Plaza.Fountain : Plaza.Market;
+            PlazaScale = rng.Uniform(0.75, 1.3);
+            for (var k = rng.Between(1, 4); k > 0; k--)
+                Groves.Add((new Vec2(rng.Uniform(2, width - 2), rng.Uniform(2, height - 2)), rng.Uniform(4, 11)));
+        }
+
+        public double Blocky { get; }      // chance de a casa seguinte encostar nesta
+        public double Gardens { get; }     // chance de um lote virar jardim
+        public double Green { get; }       // quanto verde sobra
+        public int Jitter { get; }         // o quanto as ruas fogem do espaçamento igual
+        public double MainWidth { get; }
+        public double SideWidth { get; }
+        public Plaza Kind { get; }
+        public double PlazaScale { get; }
+        public List<(Vec2 At, double Radius)> Groves { get; } = [];
+
+        /// <summary>De 0 a 1: perto de um bosque, as árvores se juntam; longe, ficam raras.</summary>
+        public double Grove(Vec2 at) =>
+            Groves.Max(g => Math.Exp(-Math.Pow(Vec2.Distance(at, g.At) / g.Radius, 2)));
+    }
+
     private sealed record Street(List<StrokePoint> Points, double Width);
 
     private sealed record House(CellRect Bounds, List<StrokePoint> Outline, Side Front, StrokePoint Door);
@@ -34,20 +72,28 @@ internal static class VillageLayout
     {
         var rng = GenRng.Stream(seed, "vila", 0);
         int width = o.Width, height = o.Height;
+        var mood = new Mood(rng, width, height);
 
-        // Uma rua deitada a cada ~24 quadrados de altura e uma em pé a cada ~28 de largura.
-        var across = Lines(rng, height, Math.Max(1, (int)Math.Round(height / 26.0)));
+        // Umas ruas deitadas e outras em pé: o número e o lugar variam de uma semente para outra.
         var small = Math.Min(width, height) < SmallSide;
-        var down = small ? [] : Lines(rng, width, Math.Max(1, (int)Math.Round(width / 42.0)));
-        var mainAcross = across.MinBy(y => Math.Abs(y - height / 2.0));
-        var mainDown = small ? width / 2 : down.MinBy(x => Math.Abs(x - width / 2.0));
+        var across = Lines(rng, height, Math.Clamp((int)Math.Round(height / 26.0) + rng.Between(-1, 1), 1, 4), mood.Jitter);
+        var down = small ? [] : Lines(rng, width, Math.Clamp((int)Math.Round(width / 42.0) + rng.Between(-1, 1), 1, 3), mood.Jitter);
+        // A praça fica num cruzamento qualquer, e não sempre no meio do mapa.
+        var mainAcross = small || rng.Chance(0.4)
+            ? across.MinBy(y => Math.Abs(y - height / 2.0))
+            : across[rng.Next(across.Count)];
+        var mainDown = small ? width / 2 : rng.Chance(0.4)
+            ? down.MinBy(x => Math.Abs(x - width / 2.0))
+            : down[rng.Next(down.Count)];
         var streets = new List<Street>();
         foreach (var y in across)
-            streets.Add(new Street(Wander(rng, y, width, upright: false, mainDown), y == mainAcross ? MainStreet : SideStreet));
+            streets.Add(new Street(Wander(rng, y, width, upright: false, mainDown), y == mainAcross ? mood.MainWidth : mood.SideWidth));
         foreach (var x in down)
-            streets.Add(new Street(Wander(rng, x, height, upright: true, mainAcross), x == mainDown ? MainStreet : SideStreet));
+            streets.Add(new Street(Wander(rng, x, height, upright: true, mainAcross), x == mainDown ? mood.MainWidth : mood.SideWidth));
 
-        var plazaSide = small ? 0 : Math.Clamp(Math.Min(width, height) / 4, 8, 18);
+        var plazaSide = small || mood.Kind == Plaza.None
+            ? 0
+            : (int)Math.Clamp(Math.Min(width, height) / 4 * mood.PlazaScale, 8, 18);
         var plaza = new CellRect(
             mainDown - plazaSide / 2, mainAcross - plazaSide / 2,
             mainDown - plazaSide / 2 + plazaSide, mainAcross - plazaSide / 2 + plazaSide);
@@ -57,7 +103,7 @@ internal static class VillageLayout
         var size = Math.Clamp(o.AreaSize, 6, 14);
         foreach (var (top, bottom, roadAbove, roadBelow) in Bands(across, height))
             foreach (var (left, right, _, _) in Bands(down, width))
-                Fill(rng, houses, gardens, new CellRect(left, top, right, bottom), roadAbove, roadBelow, plaza, size);
+                Fill(rng, houses, gardens, new CellRect(left, top, right, bottom), roadAbove, roadBelow, plaza, size, mood);
 
         var sketch = new FreeSketch(width, height);
         sketch.Add(new SketchShape(
@@ -65,7 +111,7 @@ internal static class VillageLayout
             Exact: true));
         foreach (var street in streets) sketch.Add(new SketchShape(ShapeKind.Street, street.Points, street.Width, Exact: true));
         // A praça é um pedaço de rua curto e muito largo: com ponta quadrada, sai um quadrado.
-        if (!small)
+        if (plazaSide > 0)
             sketch.Add(new SketchShape(
             ShapeKind.Street, [new(plaza.Cx - 0.05, plaza.Cy), new(plaza.Cx + 0.05, plaza.Cy)], plazaSide, Exact: true));
 
@@ -90,7 +136,7 @@ internal static class VillageLayout
         if (o.Furnish && houses.Count > 0)
         {
             Furnisher.Furnish(sketch, seed, o.Furnishing ?? FurnishingModels.Named("Vila"));
-            Decorate(GenRng.Stream(seed, "vila-ar-livre", 0), sketch, houses, gardens, streets, plaza);
+            Decorate(GenRng.Stream(seed, "vila-ar-livre", 0), sketch, houses, gardens, streets, plaza, mood);
         }
 
         // Depois de mobiliar: o terreno só de piso não muda os móveis.
@@ -108,9 +154,9 @@ internal static class VillageLayout
 
     // ---------- Ruas ----------
 
-    private static List<int> Lines(GenRng rng, int length, int count) =>
+    private static List<int> Lines(GenRng rng, int length, int count, int jitter) =>
         Enumerable.Range(1, count)
-            .Select(k => (int)Math.Round(k * length / (count + 1.0)) + rng.Between(-2, 2))
+            .Select(k => (int)Math.Round(k * length / (count + 1.0)) + rng.Between(-jitter, jitter))
             .ToList();
 
     // Uma rua quase reta, de ponta a ponta; passa certinha pelo cruzamento da praça.
@@ -145,7 +191,7 @@ internal static class VillageLayout
     /// <summary>Enche um quarteirão com uma ou duas fileiras de casas, cada uma de frente para a sua rua.</summary>
     private static void Fill(
         GenRng rng, List<House> houses, List<CellRect> gardens, CellRect block, bool roadAbove, bool roadBelow,
-        CellRect plaza, int size)
+        CellRect plaza, int size, Mood mood)
     {
         const int Smallest = 5;
         if (block.W < Smallest || block.H < Smallest) return;
@@ -178,10 +224,10 @@ internal static class VillageLayout
                     continue;
                 }
                 // Um lote de vez em quando fica sem casa: é um jardim. A primeira casa nunca vira jardim.
-                if (houses.Count > 1 && w >= 5 && rng.Chance(0.15)) gardens.Add(bounds);
+                if (houses.Count > 1 && w >= 5 && rng.Chance(mood.Gardens)) gardens.Add(bounds);
                 else houses.Add(Shape(rng, bounds, front));
                 // Quase sempre a próxima encosta nesta, formando um bloco; senão sobra um beco ou um pátio.
-                x += w + (rng.Chance(0.7) ? 0 : rng.Between(2, 3));
+                x += w + (rng.Chance(mood.Blocky) ? 0 : rng.Between(2, 3));
             }
         }
     }
@@ -305,7 +351,7 @@ internal static class VillageLayout
 
     private static void Decorate(
         GenRng rng, FreeSketch sketch, List<House> houses, List<CellRect> gardens, List<Street> streets,
-        CellRect plaza)
+        CellRect plaza, Mood mood)
     {
         var taken = new List<(Vec2 At, double Reach)>();
 
@@ -346,9 +392,12 @@ internal static class VillageLayout
         }
         if (plaza.Area > 0)
         {
-            Put("fountain", middle, 1.8);
-            Put("bench-park", middle + new Vec2(0, -ring), 0.8);
-            Put("bench-park", middle + new Vec2(0, ring), 0.8, 180);
+            if (mood.Kind == Plaza.Fountain)
+            {
+                Put("fountain", middle, 1.8);
+                Put("bench-park", middle + new Vec2(0, -ring), 0.8);
+                Put("bench-park", middle + new Vec2(0, ring), 0.8, 180);
+            }
             Put("notice-board", middle + new Vec2(-ring, 0), 0.8, 90);
         }
 
@@ -385,10 +434,12 @@ internal static class VillageLayout
                      ("tree", 1.7, 80.0), ("bush", 0.7, 55.0), ("flowers", 0.5, 60.0), ("grass-tuft", 0.4, 40.0),
                  })
         {
-            var wanted = (int)(sketch.Width * sketch.Height / every);
-            for (int tries = 0, placed = 0; tries < wanted * 25 && placed < wanted; tries++)
+            var wanted = (int)(sketch.Width * sketch.Height / every * mood.Green);
+            var grouped = prop is "tree" or "bush"; // o miúdo se espalha; árvore e arbusto formam bosques
+            for (int tries = 0, placed = 0; tries < wanted * 60 && placed < wanted; tries++)
             {
                 var at = new Vec2(rng.Uniform(2, sketch.Width - 2), rng.Uniform(2, sketch.Height - 2));
+                if (grouped && !rng.Chance(0.08 + 0.92 * mood.Grove(at))) continue;
                 if (!Free(at, reach, reach * 0.6) || plaza.Inflate(1).Contains((int)at.X, (int)at.Y)) continue;
                 Put(prop, at, reach, rng.Uniform(-180, 180));
                 placed++;

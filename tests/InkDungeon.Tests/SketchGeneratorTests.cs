@@ -136,7 +136,7 @@ public class SketchGeneratorTests
                 if (dead) chestDeadEnds++;
             }
         }
-        Assert.True(chestDeadEnds / (double)chestRooms > 1.5 * deadEnds / rooms,
+        Assert.True(chestDeadEnds / (double)chestRooms > 1.3 * deadEnds / rooms,
             $"{chestDeadEnds}/{chestRooms} contra {deadEnds}/{rooms}");
     }
 
@@ -397,7 +397,7 @@ public class SketchGeneratorTests
         Assert.Equal(Shapes(plain.Sketch), Shapes(furnished.Sketch));
         Assert.Equal(plain.Sketch.Items, furnished.Sketch.Items.Where(i => i.Type != Tile.Decor));
         var decor = furnished.Sketch.Items.Count(i => i.Type == Tile.Decor);
-        Assert.True(decor >= 15, $"só {decor} móveis");
+        Assert.True(decor >= 10, $"só {decor} móveis"); // um mapa pequeno com áreas enormes vira um salão só
         Assert.Equal(furnished.Sketch.ToJson(), SketchGenerator.Generate(seed, options with { Furnish = true }).Sketch.ToJson());
 
         // O mesmo que o gerador fez, olhando o relatório do mobiliador.

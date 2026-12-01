@@ -117,6 +117,13 @@ internal sealed class DecorRun
     private void Enter(DecorRoom room) => _model = _zones.GetValueOrDefault(room.Id, _mapModel!);
 
     /// <summary>Um sorteio próprio de cada lugar: mexer numa sala não muda as outras.</summary>
+    /// <summary>
+    /// O gosto do mapa por cada tipo de sala, sorteado da semente: um mapa tem mais bibliotecas e outro mais
+    /// quartos. Sem isto, todos os mapas saem com a mesma proporção de salas.
+    /// </summary>
+    private double Taste(DecorTheme theme) =>
+        Math.Exp(GenRng.Stream(_seed, $"gosto-{theme}").Uniform(Math.Log(0.35), Math.Log(2.4)));
+
     private GenRng Rng(string step, Vec2 at) =>
         GenRng.Stream(_seed, $"mobilia-{step}@{Math.Round(at.X * 2)},{Math.Round(at.Y * 2)}");
 
@@ -392,6 +399,7 @@ internal sealed class DecorRun
                 .Select(w => (w.Item1, w.Item2 * (w.Item1 != DecorTheme.None &&
                     near.Any(n => themes.TryGetValue(n, out var t) && t == w.Item1) ? 0.15 : 1)))
                 .Select(w => (w.Item1, w.Item2 / (1 + 0.6 * used.GetValueOrDefault(w.Item1))))
+                .Select(w => (w.Item1, w.Item2 * Taste(w.Item1)))
                 .Select(w => (w.Item1, w.Item2 * (w.Item1 == DecorTheme.GreatHall && room.Area >= 80 ? 1.6 : 1)))
                 .ToList();
             var fallback = _model?.Accepts(DecorTheme.Storeroom) == false ? DecorTheme.None : DecorTheme.Storeroom;

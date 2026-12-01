@@ -95,6 +95,9 @@ public sealed class Layout
     public Vec2? Axis { get; set; }
     public double DoorChance { get; set; } = 0.75;
 
+    /// <summary>Quanto esta masmorra gosta de cada forma de sala (1 = o padrão). Vazio, tudo igual.</summary>
+    public Dictionary<string, double> ShapeTaste { get; } = [];
+
     /// <summary>Lado de uma coluna, em quadrados.</summary>
     public const double PillarSide = 1.0;
 
