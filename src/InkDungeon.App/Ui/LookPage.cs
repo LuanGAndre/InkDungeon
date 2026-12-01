@@ -20,6 +20,7 @@ internal sealed class LookPage : Panel
     private readonly CheckBox _grid = new() { Text = "Mostrar a grade no mapa", AutoSize = true, Margin = new Padding(1, 6, 0, 0) };
     private readonly CheckBox _tidy = new() { Text = "Alinhar paredes (construção)", AutoSize = true, Margin = new Padding(1, 2, 0, 0) };
     private readonly CheckBox _rough = new() { Text = "Paredes naturais (caverna)", AutoSize = true, Margin = new Padding(1, 2, 0, 6) };
+    private readonly CheckBox _channel = new() { Text = "Canal de água no meio (esgoto)", AutoSize = true, Margin = new Padding(1, 2, 0, 0) };
     private readonly TextBox _trapFile;
     private readonly Button _chooseTrap;
     private readonly ToolTip _tips = new();
@@ -50,6 +51,7 @@ internal sealed class LookPage : Panel
         _door = table.Choice("Portas");
         _treasure = table.Choice("Baús e tesouros");
         table.Full(_grid);
+        table.Full(_channel);
         table.Caption("Contorno na prévia");
         table.Full(_tidy);
         table.Full(_rough);
@@ -97,6 +99,7 @@ internal sealed class LookPage : Panel
         _terrain.SelectedIndexChanged += (_, _) => TerrainChosen();
         _treasure.SelectedIndexChanged += (_, _) => Notify();
         _grid.CheckedChanged += (_, _) => Notify();
+        _channel.CheckedChanged += (_, _) => DetailChanged();
         _tips.SetToolTip(_tidy, "Paredes retas e na grade, para casas e tavernas. Muda só a prévia e o PNG.");
         _tips.SetToolTip(_rough, "Paredes irregulares, para cavernas. Muda só a prévia e o PNG.");
         // Um desmarca o outro; os dois desmarcados mostram o contorno como foi desenhado.
@@ -128,6 +131,7 @@ internal sealed class LookPage : Panel
         TrapFile = _trapFile.Text,
         Treasure = _treasure.Text,
         ShowGrid = _grid.Checked,
+        Channel = _channel.Checked,
         Outline = _tidy.Checked ? OutlineStyle.Tidy : _rough.Checked ? OutlineStyle.Natural : OutlineStyle.AsDrawn,
     };
 
@@ -194,7 +198,8 @@ internal sealed class LookPage : Panel
     {
         foreach (var control in new Control[]
                  {
-                     _wall, _wallColor, _roomFloor, _corridorFloor, _background, _treasure, _grid, _trapFile, _chooseTrap,
+                     _wall, _wallColor, _roomFloor, _corridorFloor, _background, _treasure, _grid, _channel, _trapFile,
+                     _chooseTrap,
                  })
             control.Enabled = enabled;
     }
@@ -228,6 +233,7 @@ internal sealed class LookPage : Panel
         Select(_corridorFloor, style.CorridorFloor);
         Select(_background, style.Background);
         Select(_door, style.Door);
+        _channel.Checked = style.Channel;
     }
 
     /// <summary>Cada modelo de parede tem as suas cores.</summary>

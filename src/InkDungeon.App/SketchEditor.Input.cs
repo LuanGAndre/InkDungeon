@@ -44,7 +44,6 @@ internal sealed partial class SketchEditor
     private int _dragStroke;
     private Vec2 _sweepFrom;
     private Vec2? _lastRemoval;
-    private RecognizedStroke? _guess;
 
     private Point _pointer;
     private bool _hovering;
@@ -57,6 +56,8 @@ internal sealed partial class SketchEditor
     private Vec2 _ghostAt;
     private (int Revision, SketchTool Tool, string? Kind)? _ghostKey;
     private readonly System.Windows.Forms.Timer _ghostDelay = new() { Interval = 110 };
+
+    private static bool FreeShape => (ModifierKeys & Keys.Shift) != 0;
 
     /// <summary>Há um traço em andamento.</summary>
     internal bool Drawing => _gesture != Gesture.None;
@@ -204,15 +205,9 @@ internal sealed partial class SketchEditor
         if (moved) _stroke.Add(at);
         switch (_gesture)
         {
-            case Gesture.Floor when moved:
-                // Mostra ao vivo o que o traço vai virar.
-                _guess = CanvasRules.IsFloorBrush(_gestureTool)
-                    ? _sketch.Recognize(_stroke, CanvasRules.BrushKind(_gestureTool), _sizes[_gestureTool])
-                    : null;
-                break;
             case Gesture.Stamp when moved:
                 if (_gestureTool is SketchTool.Entrance or SketchTool.Exit) Stamp(at, first: false);
-                else if (_gestureTool == SketchTool.Trap) StampAlong(at);
+                else if (_gestureTool is SketchTool.Trap or SketchTool.Prop) StampAlong(at);
                 break;
             case Gesture.RightPending when Vec2.Distance(_stroke[0], at) > CanvasRules.DragThreshold:
                 if (CanvasRules.RightDragErasesFloor(_gestureTool))
@@ -237,20 +232,24 @@ internal sealed partial class SketchEditor
         if (last != _stroke[^1]) _stroke.Add(last);
 
         var changed = false;
-        StrokeKind? understood = null;
+        Vec2? menuAt = null;
         switch (_gesture)
         {
             case Gesture.Floor when _gestureTool == SketchTool.Erase:
             case Gesture.EraseFloor:
                 changed = _sketch.Erase(_stroke, EraserSize);
                 break;
+            case Gesture.Floor when CanvasRules.IsFigure(_gestureTool):
+                changed = _sketch.AddFigure(_stroke[0], last, _gestureTool == SketchTool.Circle, FreeShape);
+                break;
             case Gesture.Floor:
-                var kind = _sketch.Draw(_stroke, _sizes[_gestureTool], CanvasRules.BrushKind(_gestureTool));
-                changed = kind != StrokeKind.None;
-                understood = kind;
+                changed = _sketch.PaintStroke(_stroke, _sizes[_gestureTool], CanvasRules.BrushKind(_gestureTool));
                 break;
             case Gesture.RightPending when _gestureTool == SketchTool.Erase:
                 changed = _sketch.Erase([_stroke[0]], EraserSize); // com a borracha, o clique apaga o chão
+                break;
+            case Gesture.RightPending when _sketch.IsFloor(_stroke[0].X, _stroke[0].Y):
+                menuAt = _stroke[0]; // um clique no chão livre: as opções daquela área
                 break;
             case Gesture.Stamp or Gesture.Sweep:
                 // Foi um clique em cima de uma porta, um baú ou um móvel: agora sim ele troca.
@@ -271,7 +270,7 @@ internal sealed partial class SketchEditor
             Changed();
         }
         else Invalidate();
-        if (understood is { } what) Understood?.Invoke(this, what);
+        if (menuAt is { } spot) ShowTerrainMenu(spot, location);
     }
 
     private void EndGesture()
@@ -280,7 +279,6 @@ internal sealed partial class SketchEditor
         _before = null;
         _moveBase = null;
         _clickOnly = null;
-        _guess = null;
         _stroke.Clear();
     }
 
@@ -307,7 +305,7 @@ internal sealed partial class SketchEditor
             return;
         }
 
-        if (CanvasRules.Candidate(_sketch, _gestureTool, _trapKind, at, _dragStroke) is not { } item) return;
+        if (CanvasRules.Candidate(_sketch, _gestureTool, _trapKind, at, _dragStroke, _prop) is not { } item) return;
         if (CanvasRules.DragWouldCover(_sketch, item))
         {
             // No primeiro carimbo ainda não se sabe se é clique ou arraste: só o clique troca o que está ali.
@@ -409,7 +407,7 @@ internal sealed partial class SketchEditor
     private void ComputeGhost(Vec2 at)
     {
         var candidate = CanvasRules.Candidate(
-            _sketch, _tool, _trapKind, at.ToStrokePoint(), _sketch.NextStroke());
+            _sketch, _tool, _trapKind, at.ToStrokePoint(), _sketch.NextStroke(), _prop);
         SetGhost(candidate is null ? null : CanvasRules.GhostFor(_sketch, Pieces, candidate, _placement));
         _ghostKey = (_revision, _tool, _trapKind);
         _ghostAt = at;

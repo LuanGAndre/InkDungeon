@@ -22,6 +22,25 @@ internal static class CanvasPainter
     public static readonly SKColor Danger = new(214, 40, 24);
     private static readonly SKColor GridLine = new(0, 0, 0, 34);
 
+    private static readonly SKColor Water = new(92, 120, 96);
+
+    /// <summary>A cor de cada terreno marcado numa área.</summary>
+    public static SKColor TerrainColor(string terrain) => terrain switch
+    {
+        "Masmorra de pedra" => new(190, 182, 166),
+        "Cripta de ardósia" => new(166, 176, 200),
+        "Ruínas com musgo" => new(182, 196, 146),
+        "Templo de arenito" => new(232, 202, 124),
+        "Fortaleza vulcânica" => new(204, 142, 128),
+        "Porão de tijolos" => new(212, 160, 132),
+        "Taverna de madeira" => new(202, 164, 112),
+        "Caverna natural" => new(168, 146, 124),
+        "Esgoto" => new(146, 174, 140),
+        "Cidade" => new(196, 188, 172),
+        "Jardim" => new(168, 192, 124),
+        _ => new(190, 190, 190),
+    };
+
     private const byte FadedAlpha = 150; // as peças de agora que o clique refaria
     private const byte GhostAlpha = 115; // uns 45%
 
@@ -55,12 +74,30 @@ internal static class CanvasPainter
                 canvas.DrawPath(rooms, fill);
             }
         }
+        PaintTerrains(canvas, sketch);
         if (grid) PaintGrid(canvas, sketch, view.Scale);
 
         PaintPieces(canvas, sketch.Map, pieces, floor, view.Scale, underWalls: true, faded);
         PaintWalls(canvas, floor, view.Scale);
         PaintPieces(canvas, sketch.Map, pieces, floor, view.Scale, underWalls: false, faded);
         canvas.RestoreToCount(saved);
+    }
+
+    private static void PaintTerrains(SKCanvas canvas, FreeSketch sketch)
+    {
+        using var fill = new SKPaint { IsAntialias = true };
+        foreach (var area in sketch.TerrainAreas())
+        {
+            using (area.Outline)
+            {
+                fill.Color = TerrainColor(area.Terrain);
+                canvas.DrawPath(area.Outline, fill);
+                if (MapCatalog.Presets.FirstOrDefault(p => p.Name == area.Terrain)?.Style.Channel != true) continue;
+                using var water = FreeSketch.Inset(area.Outline, FreeSketch.ChannelMargin(area.IsRoom));
+                fill.Color = Water;
+                canvas.DrawPath(water, fill);
+            }
+        }
     }
 
     private static float WallWidth(float scale) => Math.Max(2f / scale, 0.28f);

@@ -33,6 +33,13 @@ public sealed partial class FreeSketch
             if (copy.Map.MoveOntoFloor(new Vec2(item.X, item.Y), 0.2, ItemReach) is { } spot)
                 copy._items[i] = item with { X = spot.X, Y = spot.Y };
         }
+        for (var i = 0; i < copy._terrains.Count; i++)
+        {
+            var mark = copy._terrains[i];
+            if (!IsFloor(mark.X, mark.Y) || copy.IsFloor(mark.X, mark.Y)) continue;
+            if (copy.Map.MoveOntoFloor(new Vec2(mark.X, mark.Y), 0.2, ItemReach) is { } spot)
+                copy._terrains[i] = mark with { X = spot.X, Y = spot.Y };
+        }
         return copy;
     }
 }

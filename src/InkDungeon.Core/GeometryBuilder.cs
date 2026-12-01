@@ -366,7 +366,7 @@ internal static class GeometryBuilder
             else
             {
                 Subtract();
-                (shape.Kind == ShapeKind.Room ? newRooms : newCorridors).Add(Outline(shape));
+                (shape.Kind is ShapeKind.Room or ShapeKind.RoomBrush ? newRooms : newCorridors).Add(Outline(shape));
             }
         }
         AddUnions();
@@ -497,8 +497,15 @@ internal static class GeometryBuilder
         }
 
         var first = points[0];
+        var brush = shape.Brush || shape.Kind == ShapeKind.RoomBrush;
         if (points.All(p => SKPoint.Distance(p, first) < 0.01f))
         {
+            if (brush)
+            {
+                using var dot = new SKPathBuilder();
+                dot.AddCircle(first.X, first.Y, width / 2);
+                return dot.Detach();
+            }
             return Rectangle(
                 new SKRect(first.X - width / 2, first.Y - width / 2, first.X + width / 2, first.Y + width / 2));
         }
@@ -508,8 +515,8 @@ internal static class GeometryBuilder
         {
             Style = SKPaintStyle.Stroke,
             StrokeWidth = width,
-            StrokeCap = SKStrokeCap.Square,
-            StrokeJoin = SKStrokeJoin.Miter,
+            StrokeCap = brush ? SKStrokeCap.Round : SKStrokeCap.Square,
+            StrokeJoin = brush ? SKStrokeJoin.Round : SKStrokeJoin.Miter,
             StrokeMiter = 2,
         };
         return pen.GetFillPath(line) ?? new SKPath();
@@ -992,7 +999,7 @@ internal static class GeometryBuilder
         var erased = Around(shapes.Where(s => s.Kind == ShapeKind.Erase), 0.05f);
         if (erased.Count == 0 || rooms.IsEmpty) return rooms;
         var outlines = new List<SKPath>();
-        foreach (var shape in shapes.Where(s => s.Kind == ShapeKind.Room))
+        foreach (var shape in shapes.Where(s => s.Kind is ShapeKind.Room or ShapeKind.RoomBrush))
         {
             var outline = Outline(shape);
             if (erased.Any(box => box.IntersectsWithInclusive(outline.Bounds))) outlines.Add(outline);
@@ -1230,7 +1237,7 @@ internal static class GeometryBuilder
     {
         private readonly List<(SKPath Path, SKRect Bounds)> _outlines = shapes
             // Os corredores de mapas gerados (Exact) já vêm com as portas deles.
-            .Where(s => s.Kind == ShapeKind.Corridor && !s.Exact)
+            .Where(s => s.Kind == ShapeKind.Corridor && (!s.Exact || s.Brush))
             .Select(s =>
             {
                 var path = Outline(s);

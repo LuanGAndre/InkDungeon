@@ -103,44 +103,69 @@ internal sealed partial class SketchEditor
     {
         var floorStroke = _gesture is Gesture.Floor or Gesture.EraseFloor;
 
-        // A forma entendida, por baixo da tinta.
-        if (floorStroke && _guess is { Kind: not StrokeKind.None } guess && guess.Points.Count > 1)
+        if (floorStroke && Erasing && _stroke.Count > 1)
         {
-            var points = OnScreen(guess.Points);
-            if (guess.Kind == StrokeKind.Room)
-            {
-                using var fill = new SolidBrush(Color.FromArgb(55, DrawingPalette.Ink));
-                g.FillPolygon(fill, points);
-            }
-            else
-            {
-                using var band = new Pen(Color.FromArgb(55, DrawingPalette.Ink), scale * _sizes[_gestureTool])
-                {
-                    LineJoin = LineJoin.Round,
-                };
-                g.DrawLines(band, points);
-            }
-        }
-
-        if (floorStroke && _stroke.Count > 1)
-        {
-            using var ink = new Pen(
-                Erasing ? Color.FromArgb(120, Color.OrangeRed) : DrawingPalette.Ink,
-                Erasing ? (float)(scale * EraserSize) : 3f)
+            using var ink = new Pen(Color.FromArgb(120, Color.OrangeRed), (float)(scale * EraserSize))
             {
                 LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round,
             };
             g.DrawLines(ink, OnScreen(_stroke));
         }
+        else if (_gesture == Gesture.Floor && !Erasing && _stroke.Count > 0)
+        {
+            if (CanvasRules.IsFigure(_gestureTool)) DrawFigure(g);
+            else DrawPaint(g, scale);
+        }
 
-        if (floorStroke && _guess is { Kind: not StrokeKind.None })
-            DrawTag(g, _guess.Kind == StrokeKind.Room ? "sala" : "corredor",
-                new PointF(_pointer.X + 14, _pointer.Y + 10));
+        // Como no Paint, um círculo do tamanho do pincel acompanha o mouse.
+        if (_hovering && _panFrom is null && !Erasing && _tool is SketchTool.Room or SketchTool.Corridor &&
+            _gesture is Gesture.None or Gesture.Floor)
+        {
+            var across = scale * _sizes[_tool];
+            using var ring = new Pen(Color.FromArgb(150, DrawingPalette.Ink), 1);
+            g.DrawEllipse(ring, _pointer.X - across / 2, _pointer.Y - across / 2, across, across);
+        }
 
         if (!_hovering || !Erasing || _panFrom is not null) return;
         var side = (float)(scale * EraserSize);
         using var edge = new Pen(Color.OrangeRed, 2);
         g.DrawRectangle(edge, _pointer.X - side / 2, _pointer.Y - side / 2, side, side);
+    }
+
+    private Color PaintColor => Color.FromArgb(
+        190, _gestureTool == SketchTool.Corridor ? DrawingPalette.Corridor : DrawingPalette.Room);
+
+    private void DrawPaint(Graphics g, float scale)
+    {
+        var across = scale * _sizes[_gestureTool];
+        var points = OnScreen(_stroke);
+        if (points.Length < 2)
+        {
+            using var dot = new SolidBrush(PaintColor);
+            g.FillEllipse(dot, points[0].X - across / 2, points[0].Y - across / 2, across, across);
+            return;
+        }
+        using var pen = new Pen(PaintColor, across)
+        {
+            LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round,
+        };
+        g.DrawLines(pen, points);
+    }
+
+    private void DrawFigure(Graphics g)
+    {
+        var outline = FreeSketch.Figure(
+            _stroke[0], ToSketch(_pointer), _gestureTool == SketchTool.Circle, FreeShape);
+        if (outline.Count == 0) return;
+
+        var points = OnScreen(outline);
+        using var fill = new SolidBrush(PaintColor);
+        using var edge = new Pen(DrawingPalette.Ink, 2);
+        g.FillPolygon(fill, points);
+        g.DrawPolygon(edge, points);
+        var width = outline.Max(p => p.X) - outline.Min(p => p.X);
+        var height = outline.Max(p => p.Y) - outline.Min(p => p.Y);
+        DrawTag(g, $"{width:0.#} × {height:0.#}", new PointF(_pointer.X + 14, _pointer.Y + 10));
     }
 
     /// <summary>
@@ -186,7 +211,7 @@ internal sealed partial class SketchEditor
         using var ink = new SolidBrush(Color.FromArgb(120, 112, 100));
         using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
         g.DrawString(
-            "Desenhe aqui com o mouse\n\nPincel Sala (R): pinte a sala, sem precisar fechar\n" +
-            "Pincel Corredor (C): risque o caminho", _inviteFont, ink, paper, format);
+            "Desenhe aqui com o mouse\n\nPincel Sala (R) ou Corredor (C): pinta como no Paint\n" +
+            "Quadrado (Q) ou Círculo (O): arraste de um canto ao outro", _inviteFont, ink, paper, format);
     }
 }

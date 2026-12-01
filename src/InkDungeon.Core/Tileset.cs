@@ -51,6 +51,9 @@ public sealed record TrapArt(string File, TrapLayout Layout = TrapLayout.AsIs, b
 /// </summary>
 public sealed class Tileset
 {
+    /// <summary>A textura da água do canal; null = sem canal ou sem a arte.</summary>
+    internal string? ChannelImage { get; set; }
+
     private readonly Dictionary<Tile, string> _images;
 
     private Tileset(

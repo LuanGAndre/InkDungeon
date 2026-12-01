@@ -54,9 +54,6 @@ internal sealed partial class SketchEditor : Control
     /// <summary>O desenho mudou por uma ação do usuário.</summary>
     public event EventHandler? Edited;
 
-    /// <summary>Um traço terminou; diz como foi entendido.</summary>
-    public event EventHandler<StrokeKind>? Understood;
-
     /// <summary>Um aviso sobre o que uma ação fez além do óbvio.</summary>
     public event EventHandler<string>? Notice;
 
@@ -93,6 +90,21 @@ internal sealed partial class SketchEditor : Control
         set
         {
             _trapKind = value;
+            Invalidate();
+        }
+    }
+
+    private string _prop = "bush";
+
+    /// <summary>O que o pincel de plantas e de cidade põe.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public string PropId
+    {
+        get => _prop;
+        set
+        {
+            _prop = value;
+            SetGhost(null);
             Invalidate();
         }
     }
@@ -277,6 +289,7 @@ internal sealed partial class SketchEditor : Control
         if (disposing)
         {
             _ghostDelay.Dispose();
+            _terrainMenu?.Dispose();
             DisposeBitmaps();
             _tagFont?.Dispose();
             _inviteFont?.Dispose();

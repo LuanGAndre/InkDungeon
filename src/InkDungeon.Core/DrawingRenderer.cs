@@ -23,9 +23,18 @@ public sealed record DrawingOptions
 
     /// <summary>Alinha o contorno (construções) ou o deixa irregular (cavernas); o desenho não muda.</summary>
     public OutlineStyle Outline { get; init; }
+
+    /// <summary>A arte de cada terreno usado por área (<see cref="FreeSketch.Terrains"/>).</summary>
+    public IReadOnlyDictionary<string, Tileset>? Terrains { get; init; }
 }
 
 public sealed record DrawingResult(byte[] Png, int CellSize, IReadOnlyList<string> Warnings);
+
+/// <summary>O mapa pintado, ainda sem comprimir: é o que a prévia mostra. Quem recebe descarta.</summary>
+public sealed record DrawingPixels(SKBitmap Pixels, int CellSize, IReadOnlyList<string> Warnings) : IDisposable
+{
+    public void Dispose() => Pixels.Dispose();
+}
 
 /// <summary>Uma porta num ponto do desenho, com a rotação da barra em graus.</summary>
 public sealed record DoorSpot(double X, double Y, double Angle);
@@ -36,9 +45,20 @@ public static class DrawingRenderer
     private static readonly SKColor FlatWall = new(58, 54, 62);
     private static readonly SKColor FlatFloor = new(214, 203, 180);
     private static readonly SKColor FlatCorridor = new(190, 180, 160);
+    private static readonly SKColor FlatWater = new(66, 62, 24);
+
+    /// <summary>Uma área com terreno próprio, já com a arte dela.</summary>
+    private sealed record Zone(TerrainArea Area, Tileset Art, SKPath Reach);
 
     /// <param name="tileset">Null desenha em cores chapadas.</param>
     public static DrawingResult Render(FreeSketch sketch, Tileset? tileset = null, DrawingOptions? options = null)
+    {
+        using var painted = Paint(sketch, tileset, options);
+        return new DrawingResult(ToPng(painted.Pixels), painted.CellSize, painted.Warnings);
+    }
+
+    /// <summary>Como <see cref="Render"/>, sem o PNG: comprimir é a parte mais demorada.</summary>
+    public static DrawingPixels Paint(FreeSketch sketch, Tileset? tileset = null, DrawingOptions? options = null)
     {
         var o = options ?? new DrawingOptions();
         sketch = sketch.Styled(o.Outline);
@@ -54,7 +74,8 @@ public static class DrawingRenderer
         var layout = o.Objects ? PlacementEngine.Arrange(sketch, placement) : MapLayout.Empty;
         var missing = new List<string>();
 
-        using var bitmap = new SKBitmap(new SKImageInfo((int)width, (int)height, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        // Sem "using": o bitmap vai embora com o resultado.
+        var bitmap = new SKBitmap(new SKImageInfo((int)width, (int)height, SKColorType.Rgba8888, SKAlphaType.Opaque));
         using (var canvas = new SKCanvas(bitmap))
         using (var brush = new ArtBrush(canvas, size, tileset?.PixelsPerCell ?? 200))
         using (var pieces = new PaintContext(canvas, brush, sketch, tileset, size, placement))
@@ -79,21 +100,43 @@ public static class DrawingRenderer
             // encontram, a borda suavizada de um não deixa a rocha aparecer.
             PaintGround(canvas, brush, floor, tileset?.ImageFor(Tile.Corridor), FlatCorridor, all);
             PaintGround(canvas, brush, rooms, tileset?.ImageFor(Tile.Floor), FlatFloor, all);
+
+            var zones = ZonesOf(sketch, tileset is null ? null : o.Terrains);
+            foreach (var zone in zones)
+            {
+                using var ground = Scaled(zone.Area.Outline, scale);
+                var tile = zone.Area.IsRoom ? Tile.Floor : Tile.Corridor;
+                PaintGround(canvas, brush, ground, zone.Art.ImageFor(tile),
+                    zone.Area.IsRoom ? FlatFloor : FlatCorridor, all);
+            }
+            PaintChannels(canvas, brush, geometry, tileset, zones, scale, all);
+
             if (tileset?.ShowGrid ?? true) PaintGrid(canvas, floor, sketch, size, tileset is null);
             PaintPieces(layout, pieces, underWalls: true);
-            PaintWalls(canvas, brush, sketch, tileset, size);
+            PaintZonedWalls(canvas, brush, sketch, tileset, zones, size);
+            foreach (var zone in zones)
+            {
+                zone.Area.Outline.Dispose();
+                zone.Reach.Dispose();
+            }
             PaintPieces(layout, pieces, underWalls: false);
             missing.AddRange(pieces.Missing);
         }
 
-        using var data = EncodePng(bitmap) ?? throw new InvalidOperationException("Não foi possível codificar o PNG.");
         var warnings = (tileset?.MissingFiles ?? []).Concat(missing)
             .Select(f => $"Arte não encontrada, usando cor chapada: {f}")
             .Concat((tileset?.UnreadableFiles ?? []).Select(f => $"Não consegui abrir a imagem, usando um X: {f}"))
             .Concat(layout.Errors.Select(e => $"Parte das peças não pôde ser arrumada: {e.Message}"))
             .Concat(FloorWarnings(sketch.Geometry))
             .ToList();
-        return new DrawingResult(data.ToArray(), size, warnings);
+        return new DrawingPixels(bitmap, size, warnings);
+    }
+
+    /// <summary>O PNG sem perdas dos pixels pintados.</summary>
+    public static byte[] ToPng(SKBitmap bitmap)
+    {
+        using var data = EncodePng(bitmap) ?? throw new InvalidOperationException("Não foi possível codificar o PNG.");
+        return data.ToArray();
     }
 
     /// <summary>O que a montagem do chão não conseguiu fazer; nada no caso normal.</summary>
@@ -174,6 +217,88 @@ public static class DrawingRenderer
     {
         using var pen = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = width, StrokeJoin = SKStrokeJoin.Round };
         return pen.GetFillPath(area) ?? new SKPath();
+    }
+
+    private static List<Zone> ZonesOf(FreeSketch sketch, IReadOnlyDictionary<string, Tileset>? art)
+    {
+        var zones = new List<Zone>();
+        if (art is null) return zones;
+        foreach (var area in sketch.TerrainAreas())
+        {
+            if (!art.TryGetValue(area.Terrain, out var own))
+            {
+                area.Outline.Dispose();
+                continue;
+            }
+            // Até onde a parede dela vai: a de caverna avança bem mais rocha adentro.
+            using var rim = Outline(area.Outline, CaveAnchor(own) is null ? 0.9f : 2f);
+            zones.Add(new Zone(area, own, area.Outline.Op(rim, SKPathOp.Union) ?? new SKPath(area.Outline)));
+        }
+        return zones;
+    }
+
+    /// <summary>
+    /// A água do canal: no chão do mapa, se o terreno dele tiver canal (fora das áreas com terreno
+    /// próprio), e em cada área cujo terreno tenha.
+    /// </summary>
+    private static void PaintChannels(
+        SKCanvas canvas, ArtBrush brush, SketchGeometry geometry, Tileset? tileset, List<Zone> zones,
+        SKMatrix scale, SKRect all)
+    {
+        void Water(SKPath area, bool room, string? texture)
+        {
+            using var inner = FreeSketch.Inset(area, FreeSketch.ChannelMargin(room));
+            using var water = Scaled(inner, scale);
+            water.FillType = inner.FillType;
+            if (water.IsEmpty) return;
+            PaintGround(canvas, brush, water, texture, FlatWater, all);
+            using var edge = new SKPaint
+            {
+                IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = Math.Max(1f, scale.ScaleX * 0.08f),
+                Color = new SKColor(18, 16, 8, 220), StrokeJoin = SKStrokeJoin.Round,
+            };
+            canvas.DrawPath(water, edge);
+        }
+
+        if (tileset?.Style?.Channel == true)
+        {
+            canvas.Save();
+            foreach (var zone in zones)
+            {
+                using var taken = Scaled(zone.Area.Outline, scale);
+                taken.FillType = zone.Area.Outline.FillType;
+                canvas.ClipPath(taken, SKClipOperation.Difference, antialias: true);
+            }
+            Water(geometry.Rooms, room: true, tileset.ChannelImage);
+            Water(geometry.Corridors, room: false, tileset.ChannelImage);
+            canvas.Restore();
+        }
+        foreach (var zone in zones.Where(z => z.Art.Style?.Channel == true))
+            Water(zone.Area.Outline, zone.Area.IsRoom, zone.Art.ChannelImage);
+    }
+
+    /// <summary>A parede do mapa fora das áreas com terreno próprio e, em cada uma, a parede dela.</summary>
+    private static void PaintZonedWalls(
+        SKCanvas canvas, ArtBrush brush, FreeSketch sketch, Tileset? tileset, List<Zone> zones, int size)
+    {
+        var scale = SKMatrix.CreateScale(size, size);
+        canvas.Save();
+        foreach (var zone in zones)
+        {
+            using var reach = Scaled(zone.Reach, scale);
+            canvas.ClipPath(reach, SKClipOperation.Difference, antialias: true);
+        }
+        PaintWalls(canvas, brush, sketch, tileset, size);
+        canvas.Restore();
+
+        foreach (var zone in zones)
+        {
+            canvas.Save();
+            using var reach = Scaled(zone.Reach, scale);
+            canvas.ClipPath(reach, SKClipOperation.Intersect, antialias: true);
+            PaintWalls(canvas, brush, sketch, zone.Art, size);
+            canvas.Restore();
+        }
     }
 
     private static void PaintWalls(SKCanvas canvas, ArtBrush brush, FreeSketch sketch, Tileset? tileset, int size)

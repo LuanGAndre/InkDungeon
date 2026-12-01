@@ -20,13 +20,20 @@ public enum ShapeKind
 
     /// <summary>Um contorno que volta a ser rocha (pilares e ilhas dos mapas gerados).</summary>
     Rock,
+
+    /// <summary>Sala pintada: uma linha com largura, como no Paint.</summary>
+    RoomBrush,
 }
 
 /// <summary>Uma forma desenhada, em células.</summary>
 /// <param name="Exact">Geometria pronta (mapas gerados): a limpeza de contorno não mexe nela.</param>
+/// <param name="Partition">Uma parede por dentro de uma sala (seções), que pode ser tirada depois.</param>
+/// <param name="Brush">Um traço de pincel: ponta redonda, e um corredor assim ganha porta como o feito à mão.</param>
 public sealed record SketchShape(
     ShapeKind Kind, IReadOnlyList<StrokePoint> Points, double Width = 1,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Exact = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Exact = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Partition = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Brush = false);
 
 /// <summary>Um objeto sobre o chão, em qualquer ponto. X e Y são o centro dele, em células.</summary>
 /// <param name="TrapKind">Só em armadilhas: o tipo pintado. Null = sorteado.</param>
@@ -241,6 +248,7 @@ public sealed partial class FreeSketch
         // chão): o conserto do contorno nunca tira objetos de lugar nenhum.
         using var erased = GeometryBuilder.Outline(shape);
         _items.RemoveAll(i => erased.Contains((float)i.X, (float)i.Y));
+        _terrains.RemoveAll(m => erased.Contains((float)m.X, (float)m.Y));
     }
 
     /// <summary>
@@ -348,6 +356,7 @@ public sealed partial class FreeSketch
             ? _items
             : _items.Where(i => i.X < width - Border && i.Y < height - Border));
         copy._noDoors.AddRange(_noDoors.Where(n => n.X < width && n.Y < height));
+        copy._terrains.AddRange(_terrains.Where(m => m.X < width && m.Y < height));
         return copy;
     }
 
@@ -401,7 +410,8 @@ public sealed partial class FreeSketch
         PaintedTrap[]? TrapKinds = null,
         string[]? Ground = null, string[]? Objects = null,
         List<StrokePoint>? NoDoors = null,
-        int? Seed = null);
+        int? Seed = null,
+        List<TerrainMark>? Terrains = null);
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -410,7 +420,9 @@ public sealed partial class FreeSketch
     };
 
     public string ToJson() => JsonSerializer.Serialize(
-        new Document(2, Width, Height, _shapes, _items, NoDoors: _noDoors.Count > 0 ? _noDoors : null, Seed: Seed), Json);
+        new Document(
+            2, Width, Height, _shapes, _items, NoDoors: _noDoors.Count > 0 ? _noDoors : null, Seed: Seed,
+            Terrains: _terrains.Count > 0 ? _terrains : null), Json);
 
     public static FreeSketch FromJson(string json)
     {
@@ -456,6 +468,8 @@ public sealed partial class FreeSketch
                 (item.Angle is not { } angle || double.IsFinite(angle)))
                 sketch._items.Add(item);
         sketch._noDoors.AddRange((document.NoDoors ?? []).Where(n => OnMap(n.X, n.Y)));
+        sketch._terrains.AddRange((document.Terrains ?? [])
+            .Where(m => m is { Terrain: not null } && OnMap(m.X, m.Y)));
         return sketch;
     }
 

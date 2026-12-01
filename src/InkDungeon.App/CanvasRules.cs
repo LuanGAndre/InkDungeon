@@ -12,12 +12,21 @@ internal enum SketchTool
     /// <summary>Pinta corredor.</summary>
     Corridor,
 
+    /// <summary>Sala quadrada, arrastada de um canto ao outro (com Shift, retângulo).</summary>
+    Square,
+
+    /// <summary>Sala redonda, arrastada de um canto ao outro (com Shift, oval).</summary>
+    Circle,
+
     Erase,
     Door,
     Entrance,
     Exit,
     Treasure,
     Trap,
+
+    /// <summary>Uma planta ou peça de cidade, escolhida pelo pincel.</summary>
+    Prop,
 
     /// <summary>Arrastar só move a tela; não desenha nada.</summary>
     Pan,
@@ -70,13 +79,16 @@ internal static class CanvasRules
         SketchTool.Exit => Tile.Exit,
         SketchTool.Treasure => Tile.Treasure,
         SketchTool.Trap => Tile.Trap,
+        SketchTool.Prop => Tile.Decor,
         _ => null,
     };
 
     /// <summary>Se o arrasto do botão direito num lugar vazio apaga o chão (e não só objetos).</summary>
     public static bool RightDragErasesFloor(SketchTool tool) => IsFloorBrush(tool) || tool == SketchTool.Erase;
 
-    public static bool IsFloorBrush(SketchTool tool) => tool is SketchTool.Room or SketchTool.Corridor;
+    public static bool IsFloorBrush(SketchTool tool) => tool is SketchTool.Room or SketchTool.Corridor || IsFigure(tool);
+
+    public static bool IsFigure(SketchTool tool) => tool is SketchTool.Square or SketchTool.Circle;
 
     public static StrokeKind BrushKind(SketchTool tool) =>
         tool == SketchTool.Room ? StrokeKind.Room : StrokeKind.Corridor;
@@ -154,9 +166,13 @@ internal static class CanvasRules
     /// O objeto que o pincel poria ali, no arraste <paramref name="stroke"/>; null se o pincel não põe
     /// objetos ou se o ponto está na rocha.
     /// </summary>
-    public static SketchItem? Candidate(FreeSketch sketch, SketchTool tool, string? trapKind, Vec2 at, int stroke)
+    /// <param name="prop">Só no pincel de plantas e de cidade: o papel do móvel.</param>
+    public static SketchItem? Candidate(
+        FreeSketch sketch, SketchTool tool, string? trapKind, Vec2 at, int stroke, string? prop = null)
     {
         if (ObjectFor(tool) is not { } type || OntoFloor(sketch, at) is not { } spot) return null;
+        // Sem número de arraste: cada planta de uma fileira sorteia a própria imagem.
+        if (type == Tile.Decor) return prop is null ? null : new SketchItem(type, spot.X, spot.Y, Prop: prop);
         return new SketchItem(type, spot.X, spot.Y, type == Tile.Trap ? trapKind : null, Stroke: stroke);
     }
 
@@ -165,8 +181,8 @@ internal static class CanvasRules
     /// passam (uma cerca puxada por uma porta não a derruba). Um clique ali continua trocando.
     /// </summary>
     public static bool DragWouldCover(FreeSketch sketch, SketchItem stamp) =>
-        stamp.Type == Tile.Trap && sketch.Items.Any(
-            i => i.Type != Tile.Trap && Vec2.Distance(new Vec2(i.X, i.Y), new Vec2(stamp.X, stamp.Y)) < SameSpot);
+        stamp.Type is Tile.Trap or Tile.Decor && sketch.Items.Any(
+            i => i.Type != stamp.Type && Vec2.Distance(new Vec2(i.X, i.Y), new Vec2(stamp.X, stamp.Y)) < SameSpot);
 
     /// <summary>
     /// Arruma uma cópia do desenho com o objeto, como o clique faria. Null se o clique não mudaria nada.
