@@ -281,11 +281,27 @@ internal sealed class DecorSpace
     /// Se o móvel pode ficar ali, junto com os outros do mesmo conjunto (<paramref name="together"/>,
     /// que ainda não foram postos). Não olha a passagem: ver <see cref="StaysOpen"/>.
     /// </summary>
+    /// <summary>O canal de água das salas que têm um (pelo número da sala): ali não se põe nada no chão.</summary>
+    public Dictionary<int, SkiaSharp.SKPath> Water { get; } = [];
+
+    private bool InWater(OrientedBox box, int room)
+    {
+        if (!Water.TryGetValue(room, out var water)) return false;
+        Vec2 along = box.Along * (box.Width / 2), across = box.Across * (box.Height / 2);
+        Vec2[] spots =
+        [
+            box.Center, box.Center + along + across, box.Center + along - across,
+            box.Center - along + across, box.Center - along - across,
+        ];
+        return spots.Any(p => water.Contains((float)p.X, (float)p.Y));
+    }
+
     public bool Fits(DecorSpot spot, DecorRoom? room, IReadOnlyList<DecorSpot>? together = null)
     {
         var kind = spot.Kind;
         var box = spot.Box;
         if (!Inside(spot, kind, box, room)) return false;
+        if (room is not null && kind is not (DecorKind.Mount or DecorKind.Web) && InWater(box, room.Id)) return false;
         var (min, max) = Bounds(box);
         var reach = new Vec2(StairsKeepSolid, StairsKeepSolid);
 

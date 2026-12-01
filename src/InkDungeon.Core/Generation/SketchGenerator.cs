@@ -113,7 +113,8 @@ public static class SketchGenerator
             if (!sketch.Place(item)) return null;
         // Os móveis vêm por último e têm sorteio próprio: ligar ou desligar não muda o resto do mapa.
         if (o.Furnish)
-            Furnisher.Furnish(sketch, seed, GenFurnishing.Hints(layout, dressing.EntranceRoom, dressing.ExitRoom));
+            Furnisher.Furnish(
+                sketch, seed, GenFurnishing.Hints(layout, dressing.EntranceRoom, dressing.ExitRoom), o.Furnishing);
 
         return new GeneratedMap
         {

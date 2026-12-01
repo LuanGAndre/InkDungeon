@@ -20,6 +20,8 @@ public sealed record SketchGeneratorOptions
     public bool Doors { get; init; } = true;
     /// <summary>Se as salas ganham móveis.</summary>
     public bool Furnish { get; init; }
+    /// <summary>O ambiente dos móveis; null = o que o formato do mapa pede.</summary>
+    public FurnishingModel? Furnishing { get; init; }
     /// <summary>Os tipos marcados na lista de armadilhas. Vazio = mapa sem armadilhas.</summary>
     public IReadOnlyList<string> TrapKinds { get; init; } = [];
 }

@@ -247,11 +247,12 @@ internal sealed partial class DecorRoomPainter
     /// </summary>
     private bool Dormitory()
     {
+        var perRow = Math.Clamp((int)(Area / 14), 5, 10);
         var placed = 0;
         DecorWall? row = null;
         foreach (var wall in LongWalls(4.5).Take(3))
         {
-            placed += BedRow(wall, 5 - placed, soldiers: false);
+            placed += BedRow(wall, perRow - placed, soldiers: false);
             if (placed < 2) continue;
             row = wall;
             break;
@@ -261,11 +262,13 @@ internal sealed partial class DecorRoomPainter
         {
             var opposite = Room.Walls.Where(w => w.Inward.Dot(first.Inward) < -0.9 && w.Length >= 4.5)
                 .OrderByDescending(w => w.Length).ToList();
-            if (opposite.Count > 0) BedRow(opposite[0], 3, soldiers: false);
+            if (opposite.Count > 0) BedRow(opposite[0], perRow - 2, soldiers: false);
         }
         PlaceOnWall("wardrobe");
         PlaceOnWall("wardrobe");
-        TableSomewhere(Rng.Chance(0.5) ? "table" : "table-round", Rng.Between(2, 4), "stool");
+        for (var k = 0; k <= Math.Min((int)(Area / 45), 4); k++)
+            TableSomewhere(Rng.Chance(0.5) ? "table" : "table-round", Rng.Between(2, 4), "stool");
+        Along(["chest-drawers", "wardrobe"], (int)(Area / 40));
         if (Rng.Chance(0.6)) PlaceOnWall(Rng.Chance(0.5) ? "crate" : "crate-large");
         else InAnyCorner("barrel", 0.0);
         return true;
@@ -313,10 +316,11 @@ internal sealed partial class DecorRoomPainter
 
     public void Tavern()
     {
-        DensityCap = 0.28;
+        DensityCap = 0.42;
         var bar = Bar();
         Hearth(bar);
-        var tables = Math.Clamp((int)(Area / 15), 1, 7);
+        // Cresce com o salão: um salão grande com meia dúzia de mesas parece fechado.
+        var tables = Math.Clamp((int)(Area / 10), 1, 30);
         var grid = new List<Vec2>();
         var candidates = Inner(1.3).Select(p => (At: p, Key: Rng.NextDouble() - Math.Min(MouthDistance(p), 3) * 0.2))
             .OrderBy(c => c.Key).ThenBy(c => c.At.Y).ThenBy(c => c.At.X).Select(c => c.At);
@@ -330,9 +334,11 @@ internal sealed partial class DecorRoomPainter
                     Rng.Chance(0.55) ? "stool" : "chair"))
                 grid.Add(at);
         }
-        if (Rng.Chance(0.6)) PlaceOnWall("shelf");
+        Along(["shelf", "ac-adega-de-vinhos", "fancy-bench", "shelf-long"], 1 + (int)(Area / 30));
         var corners = ShuffledCorners();
-        if (corners.Count > 0 && Rng.Chance(0.6)) BarrelNest(corners[0], 2);
+        if (corners.Count > 0) BarrelNest(corners[0], 3);
+        if (corners.Count > 1) BarrelNest(corners[1], 2);
+        if (corners.Count > 2) SackHeap(corners[2], Rng.Between(1, 3));
     }
 
     /// <summary>
@@ -407,16 +413,25 @@ internal sealed partial class DecorRoomPainter
 
     public void Kitchen()
     {
-        DensityCap = 0.3;
+        DensityCap = 0.4;
         Hearth(null);
         if (Area >= 18) PlaceOnWall("oven");
         if (Area >= 26) PlaceOnWall("grill");
-        TableSomewhere("table", Rng.Between(0, 2), "stool");
+        for (var k = 0; k <= Math.Min((int)(Area / 40), 5); k++) TableSomewhere("table", Rng.Between(1, 2), "stool");
         PlaceOnWall("shelf");
         if (Area >= 20) PlaceOnWall(Rng.Chance(0.4) ? "shelf-long" : "shelf");
+        Along(["shelf", "filled-crate", "stocked-shelf", "shelf-long"], (int)(Area / 25));
         var corners = ShuffledCorners();
-        if (corners.Count > 0) BarrelNest(corners[0], 2);
-        if (corners.Count > 1) SackHeap(corners[1], Rng.Between(1, 3));
+        if (corners.Count > 0) BarrelNest(corners[0], 3);
+        if (corners.Count > 1) SackHeap(corners[1], Rng.Between(2, 3));
+        if (corners.Count > 2) SackHeap(corners[2], Rng.Between(1, 3));
+    }
+
+    /// <summary>Até <paramref name="count"/> peças encostadas, revezando entre as dadas.</summary>
+    private void Along(string[] ids, int count)
+    {
+        var first = Rng.Between(0, ids.Length - 1);
+        for (var k = 0; k < Math.Min(count, 12); k++) PlaceOnWall(ids[(first + k) % ids.Length]);
     }
 
     // ---------- Arsenal e guarda ----------

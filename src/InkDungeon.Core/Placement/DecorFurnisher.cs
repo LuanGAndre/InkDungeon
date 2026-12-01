@@ -11,13 +11,28 @@ public static class Furnisher
     /// </summary>
     public static int Furnish(FreeSketch sketch, int seed) => Run(sketch, seed, null).Added;
 
-    /// <summary>Como o outro, com o que o gerador sabe: o papel de cada sala e o eixo do mapa.</summary>
-    internal static int Furnish(FreeSketch sketch, int seed, DecorHints hints) => Run(sketch, seed, hints).Added;
+    /// <summary>Como o outro, com móveis do ambiente <paramref name="model"/>; null = a mistura comum.</summary>
+    public static int Furnish(FreeSketch sketch, int seed, FurnishingModel? model) =>
+        Run(sketch, seed, null, model).Added;
 
-    internal static DecorReport Run(FreeSketch sketch, int seed, DecorHints? hints)
+    /// <summary>
+    /// Mobilia só a sala do ponto, com o tema que ela teria ao mobiliar o mapa todo. Não mexe nos
+    /// corredores, e uma sala que já tem móveis fica como está. Devolve quantos móveis pôs.
+    /// </summary>
+    public static int FurnishRoom(FreeSketch sketch, int seed, double x, double y, FurnishingModel? model)
     {
         ArgumentNullException.ThrowIfNull(sketch);
-        return sketch.IsEmpty ? new DecorReport(0, 0, [], []) : new DecorRun(sketch, seed, hints).Execute();
+        return sketch.IsEmpty ? 0 : new DecorRun(sketch, seed, null, model) { Only = new Vec2(x, y) }.Execute().Added;
+    }
+
+    /// <summary>Com o que o gerador sabe: o papel de cada sala e o eixo do mapa.</summary>
+    internal static int Furnish(FreeSketch sketch, int seed, DecorHints hints, FurnishingModel? model = null) =>
+        Run(sketch, seed, hints, model).Added;
+
+    internal static DecorReport Run(FreeSketch sketch, int seed, DecorHints? hints, FurnishingModel? model = null)
+    {
+        ArgumentNullException.ThrowIfNull(sketch);
+        return sketch.IsEmpty ? new DecorReport(0, 0, [], []) : new DecorRun(sketch, seed, hints, model).Execute();
     }
 }
 
@@ -33,18 +48,22 @@ internal enum DecorTheme
 {
     None, Storeroom, Quarters, Bedroom, Tavern, Kitchen, Armory, GuardPost, Library, Prison, Courtyard, Ossuary,
     Sanctuary, Chapel, Vestibule, Nave, ThroneRoom, GreatHall, TreasureVault, Crypt, LordTomb, Rotunda, Ritual,
-    CaveLair, FungalGrotto, Crossroads, Barracks,
+    CaveLair, FungalGrotto, Crossroads, Barracks, Garden, Plaza, Market,
 }
 
 /// <summary>Uma passada do mobiliador sobre um desenho.</summary>
 internal sealed class DecorRun
 {
     private const double TorchSpacing = 4.0;
+    private const double MainShare = 0.4; // sala principal: pelo menos esta fração da maior que serve
     private const double HallTorchSpacing = 7.5;
 
     private readonly FreeSketch _sketch;
     private readonly int _seed;
     private readonly DecorHints? _hints;
+    private readonly FurnishingModel? _mapModel;
+    private readonly Dictionary<int, FurnishingModel> _zones = []; // salas com terreno próprio
+    private FurnishingModel? _model; // o ambiente da sala da vez
     private readonly DecorAnalysis _a;
     private readonly DecorSpace _space;
     private readonly DecorNumbers _numbers;
@@ -55,15 +74,28 @@ internal sealed class DecorRun
     private readonly List<Exception> _errors = [];
     private int[]? _depth;
 
-    public DecorRun(FreeSketch sketch, int seed, DecorHints? hints)
+    public DecorRun(FreeSketch sketch, int seed, DecorHints? hints, FurnishingModel? model = null)
     {
+        _model = _mapModel = model;
         _sketch = sketch;
         _seed = seed;
         _hints = hints;
         var layout = PlacementEngine.Arrange(sketch, new PlacementOptions { Seed = seed });
         _lights = new DecorLights(layout.Pieces.OfType<DoorPiece>().ToList());
         _a = DecorAnalysis.Build(sketch, hints);
+        if (sketch.Terrains.Count > 0)
+            foreach (var room in _a.Rooms)
+                if (FurnishingModels.Named(sketch.TerrainAt(room.Heart.X, room.Heart.Y)) is { } own)
+                    _zones[room.Id] = own;
         _space = new DecorSpace(_a, layout);
+        SkiaSharp.SKPath? channel = null;
+        foreach (var room in _a.Rooms)
+        {
+            var place = _zones.TryGetValue(room.Id, out var own) ? own : model;
+            if (MapCatalog.Presets.FirstOrDefault(p => p.Name == place?.Name)?.Style.Channel != true) continue;
+            _space.Water[room.Id] = channel ??=
+                FreeSketch.Inset(sketch.Geometry.Rooms, FreeSketch.ChannelMargin(room: true));
+        }
         _numbers = new DecorNumbers(sketch.NextStroke());
         var entrance = sketch.Items.FirstOrDefault(i => i.Type == Tile.Entrance);
         _entranceRoom = entrance is null ? -1 : _a.OwnerAt(new Vec2(entrance.X, entrance.Y));
@@ -75,7 +107,14 @@ internal sealed class DecorRun
         }
     }
 
-    private LayoutStyle? Style => _hints?.Style;
+    // O terreno marcado numa sala vale mais que o formato do mapa gerado.
+    /// <summary>Só a sala deste ponto recebe móveis; null = o mapa todo.</summary>
+    public Vec2? Only { get; init; }
+
+    private LayoutStyle? Style =>
+        _model is not null && _model != _mapModel ? _model.Layout : _hints?.Style ?? _model?.Layout;
+
+    private void Enter(DecorRoom room) => _model = _zones.GetValueOrDefault(room.Id, _mapModel!);
 
     /// <summary>Um sorteio próprio de cada lugar: mexer numa sala não muda as outras.</summary>
     private GenRng Rng(string step, Vec2 at) =>
@@ -87,11 +126,20 @@ internal sealed class DecorRun
             .Where(r => !_furnished.Contains(r.Id))
             .OrderBy(r => r.Depth).ThenBy(r => r.Id)
             .ToList();
-        var themes = AssignThemes(rooms);
+        // Cada ambiente reparte as próprias salas.
+        var themes = new Dictionary<int, DecorTheme>();
+        foreach (var place in rooms.GroupBy(r => _zones.GetValueOrDefault(r.Id, _mapModel!)))
+        {
+            _model = place.Key;
+            foreach (var (id, theme) in AssignThemes(place.ToList())) themes[id] = theme;
+        }
         var report = new List<(DecorRoom, DecorTheme, DecorWear)>();
+        // Os temas saem do mapa todo, para a sala escolhida não virar sempre a principal do ambiente.
+        if (Only is { } at) rooms = rooms.Where(r => r.Id == _a.OwnerAt(at)).ToList();
 
         foreach (var room in rooms)
         {
+            Enter(room);
             var theme = themes[room.Id];
             var painter = new DecorRoomPainter(_a, _space, room, Rng("sala", room.Heart), _numbers);
             painter.UseDepth(DepthAt);
@@ -102,7 +150,8 @@ internal sealed class DecorRun
                 else
                 {
                     Furnish(painter, theme);
-                    painter.ApplyWear(theme, Style);
+                    painter.Extras(theme);
+                    if (!IsOutdoor(theme)) painter.ApplyWear(theme, Style);
                 }
             });
             report.Add((room, theme, painter.Wear));
@@ -111,11 +160,13 @@ internal sealed class DecorRun
         // Luzes depois dos móveis, para as tochas não caírem em cima de estantes.
         foreach (var (room, theme, wear) in report)
         {
+            Enter(room);
             var painter = new DecorRoomPainter(_a, _space, room, Rng("luz", room.Heart), _numbers) { Wear = wear };
             painter.UseDepth(DepthAt);
             Guarded(() => Lights(painter, theme));
         }
-        if (!_furnishedHalls) Guarded(Corridors);
+        _model = _mapModel;
+        if (!_furnishedHalls && Only is null) Guarded(Corridors);
 
         var removed = KeepPlayable();
         var added = Commit();
@@ -174,6 +225,9 @@ internal sealed class DecorRun
             DecorTheme.Crypt => area >= 12,
             DecorTheme.LordTomb => area >= 30 && side >= 5,
             DecorTheme.Ritual => area >= 16,
+            DecorTheme.Garden => area >= 6,
+            DecorTheme.Plaza => area >= 30 && side >= 5,
+            DecorTheme.Market => area >= 24 && side >= 4.5,
             _ => true,
         };
     }
@@ -219,6 +273,31 @@ internal sealed class DecorRun
         ],
     };
 
+    /// <summary>O tema que o papel planejado pelo gerador pede; null = livre.</summary>
+    private DecorTheme? ThemeOf(RoomRole? role, bool isThrone) => role switch
+    {
+        RoomRole.Sanctum => DecorTheme.Sanctuary,
+        RoomRole.Nave => DecorTheme.Nave,
+        RoomRole.Vestibule => DecorTheme.Vestibule,
+        RoomRole.Chapel => DecorTheme.Chapel,
+        RoomRole.Treasury => DecorTheme.TreasureVault,
+        RoomRole.Rotunda => DecorTheme.Rotunda,
+        // Um alojamento é sempre um alojamento, por menor ou mais estreito que seja.
+        RoomRole.Barracks => DecorTheme.Barracks,
+        RoomRole.Tower or RoomRole.Gatehouse => DecorTheme.GuardPost,
+        RoomRole.Keep => isThrone ? DecorTheme.ThroneRoom : DecorTheme.GreatHall,
+        RoomRole.CommonRoom => DecorTheme.Tavern,
+        RoomRole.Kitchen => DecorTheme.Kitchen,
+        RoomRole.Bedroom => DecorTheme.Bedroom,
+        RoomRole.Study => DecorTheme.Library,
+        RoomRole.Storage when Style != LayoutStyle.Fortress => DecorTheme.Storeroom,
+        RoomRole.Courtyard => DecorTheme.Courtyard,
+        RoomRole.Great => DecorTheme.GreatHall,
+        RoomRole.Ritual => DecorTheme.Ritual,
+        RoomRole.Junction => DecorTheme.Crossroads,
+        _ => null,
+    };
+
     private Dictionary<int, DecorTheme> AssignThemes(List<DecorRoom> rooms)
     {
         var themes = new Dictionary<int, DecorTheme>();
@@ -241,32 +320,34 @@ internal sealed class DecorRun
                 .FirstOrDefault()
             : null;
 
+        // As salas que o ambiente não dispensa são sorteadas entre as grandes sem papel (quanto maior,
+        // mais chance); a primeira pode ser a da entrada.
+        var main = new Dictionary<int, DecorTheme>();
+        var wanted = _model?.Main ?? [];
+        for (var i = 0; i < wanted.Length; i++)
+        {
+            var theme = wanted[i];
+            if (rooms.Any(r => r.Hint is { } hint && ThemeOf(hint.Role, r == throne) == theme)) continue;
+            var best = rooms
+                .Where(r => !main.ContainsKey(r.Id) && ThemeOf(r.Hint?.Role, r == throne) is null && r != lord &&
+                            !(r.Natural && _model!.KeepsNaturalRooms) && Suits(theme, r) &&
+                            (i == 0 || r.Id != entranceRoom || rooms.Count < 3) &&
+                            r.Items.Count(item => item.Type == Tile.Treasure) < 4)
+                .OrderByDescending(r => r.Area).ToList();
+            if (best.Count == 0) continue;
+            var large = best.Where(r => r.Area >= best[0].Area * MainShare).ToList();
+            var pick = Rng($"principal-{theme}", large[0].Heart)
+                .Weighted(large.Select(r => (r, r.Area * r.Area)).ToList());
+            main[pick.Id] = theme;
+        }
+
         foreach (var room in rooms)
         {
-            DecorTheme? fixedTheme = room.Hint?.Role switch
-            {
-                RoomRole.Sanctum => DecorTheme.Sanctuary,
-                RoomRole.Nave => DecorTheme.Nave,
-                RoomRole.Vestibule => DecorTheme.Vestibule,
-                RoomRole.Chapel => DecorTheme.Chapel,
-                RoomRole.Treasury => DecorTheme.TreasureVault,
-                RoomRole.Rotunda => DecorTheme.Rotunda,
-                // Um alojamento é sempre um alojamento, por menor ou mais estreito que seja.
-                RoomRole.Barracks => DecorTheme.Barracks,
-                RoomRole.Tower or RoomRole.Gatehouse => DecorTheme.GuardPost,
-                RoomRole.Keep => room == throne ? DecorTheme.ThroneRoom : DecorTheme.GreatHall,
-                RoomRole.CommonRoom => DecorTheme.Tavern,
-                RoomRole.Kitchen => DecorTheme.Kitchen,
-                RoomRole.Bedroom => DecorTheme.Bedroom,
-                RoomRole.Study => DecorTheme.Library,
-                RoomRole.Storage when Style != LayoutStyle.Fortress => DecorTheme.Storeroom,
-                RoomRole.Courtyard => DecorTheme.Courtyard,
-                RoomRole.Great => DecorTheme.GreatHall,
-                RoomRole.Ritual => DecorTheme.Ritual,
-                RoomRole.Junction => DecorTheme.Crossroads,
-                _ => null,
-            };
+            var fixedTheme = ThemeOf(room.Hint?.Role, room == throne);
+            // O gerador pode ter planejado uma sala que não existe neste ambiente.
+            if (fixedTheme is { } planned && _model?.Accepts(planned) == false) fixedTheme = null;
             if (room == lord) fixedTheme = DecorTheme.LordTomb;
+            if (main.TryGetValue(room.Id, out var essential)) fixedTheme = essential;
             // Um monte de baús pede uma câmara de tesouro, não um depósito por cima dele.
             if (room.Items.Count(i => i.Type == Tile.Treasure) >= (room.Hint?.Role == RoomRole.Treasury ? 3 : 4) &&
                 fixedTheme is not (DecorTheme.Sanctuary or DecorTheme.Nave or DecorTheme.ThroneRoom or
@@ -274,7 +355,8 @@ internal sealed class DecorRun
                 fixedTheme = room.Natural ? null : DecorTheme.TreasureVault;
             // A sala da entrada fica leve, a não ser que o papel dela peça móveis (ou que o mapa seja
             // quase só ela).
-            if (room.Id == entranceRoom && rooms.Count >= 3 &&
+            if (room.Id == entranceRoom && rooms.Count >= 3 && !main.ContainsKey(room.Id) &&
+                _model?.HallDecor is null &&
                 fixedTheme is null or DecorTheme.GreatHall or DecorTheme.TreasureVault &&
                 room.Hint?.Role is not (RoomRole.Vestibule or RoomRole.CommonRoom or RoomRole.Gatehouse))
                 fixedTheme = DecorTheme.None;
@@ -284,7 +366,7 @@ internal sealed class DecorRun
         foreach (var room in rooms.Where(r => !themes.ContainsKey(r.Id)))
         {
             var rng = Rng("tema", room.Heart);
-            if (room.Natural || Style == LayoutStyle.Cave)
+            if ((room.Natural && _model?.KeepsNaturalRooms != false) || Style == LayoutStyle.Cave)
             {
                 var around = neighbours.GetValueOrDefault(room.Id) ?? [];
                 Set(room, rng.Weighted(Weights(LayoutStyle.Cave)
@@ -296,7 +378,7 @@ internal sealed class DecorRun
                 continue;
             }
             var near = neighbours.GetValueOrDefault(room.Id) ?? [];
-            var options = Weights(Style)
+            var options = (_model?.Rooms ?? Weights(Style))
                 .Where(w => Suits(w.Item1, room) && used.GetValueOrDefault(w.Item1) < Limit(w.Item1, Style))
                 // Uma sala grande sem função parece esquecida: só as pequenas ficam vazias.
                 .Where(w => w.Item1 != DecorTheme.None || room.Area <= 30)
@@ -306,7 +388,8 @@ internal sealed class DecorRun
                 .Select(w => (w.Item1, w.Item2 / (1 + 0.6 * used.GetValueOrDefault(w.Item1))))
                 .Select(w => (w.Item1, w.Item2 * (w.Item1 == DecorTheme.GreatHall && room.Area >= 80 ? 1.6 : 1)))
                 .ToList();
-            Set(room, options.Count > 0 ? rng.Weighted(options) : DecorTheme.Storeroom);
+            var fallback = _model?.Accepts(DecorTheme.Storeroom) == false ? DecorTheme.None : DecorTheme.Storeroom;
+            Set(room, options.Count > 0 ? rng.Weighted(options) : fallback);
         }
 
         // Salas escolhidas que não comportam o tema ficam com um menor.
@@ -322,8 +405,10 @@ internal sealed class DecorRun
                 DecorTheme.Tavern or DecorTheme.Kitchen or DecorTheme.Quarters => DecorTheme.Bedroom,
                 DecorTheme.Library or DecorTheme.Armory or DecorTheme.Prison => DecorTheme.Storeroom,
                 DecorTheme.Ritual => DecorTheme.None,
+                DecorTheme.Plaza or DecorTheme.Market => DecorTheme.Garden,
                 _ => room.Area >= 8 ? DecorTheme.Storeroom : DecorTheme.None,
             };
+            if (_model?.Accepts(themes[room.Id]) == false) themes[room.Id] = DecorTheme.None;
         }
         return themes;
     }
@@ -370,6 +455,9 @@ internal sealed class DecorRun
         return result;
     }
 
+    private bool IsOutdoor(DecorTheme theme) =>
+        theme is DecorTheme.Garden or DecorTheme.Plaza or DecorTheme.Market || _model?.HallDecor is not null;
+
     // ---------- Salas ----------
 
     private static void Furnish(DecorRoomPainter painter, DecorTheme theme)
@@ -408,6 +496,9 @@ internal sealed class DecorRun
             case DecorTheme.CaveLair: painter.CaveLair(); break;
             case DecorTheme.FungalGrotto: painter.FungalGrotto(); break;
             case DecorTheme.Crossroads: painter.Crossroads(); break;
+            case DecorTheme.Garden: painter.Garden(); break;
+            case DecorTheme.Plaza: painter.Plaza(); break;
+            case DecorTheme.Market: painter.Market(); break;
             case DecorTheme.None:
                 painter.EmptyRoom(); break;
         }
@@ -415,7 +506,7 @@ internal sealed class DecorRun
 
     private DecorWear RollWear(DecorRoom room, DecorTheme theme, GenRng rng)
     {
-        if (room.Natural || Style == LayoutStyle.Cave) return DecorWear.Intact;
+        if (room.Natural || Style == LayoutStyle.Cave || IsOutdoor(theme)) return DecorWear.Intact;
         var (intact, abandoned) = Style switch
         {
             LayoutStyle.Ruins => (0.0, 0.35),
@@ -442,7 +533,7 @@ internal sealed class DecorRun
     private void Lights(DecorRoomPainter painter, DecorTheme theme)
     {
         var room = painter.Room;
-        if (room.Natural || Style == LayoutStyle.Cave || room.Hint?.Outdoor == true) return;
+        if (room.Natural || Style == LayoutStyle.Cave || room.Hint?.Outdoor == true || IsOutdoor(theme)) return;
         var count = Math.Clamp((int)Math.Round(room.Perimeter / 13), 1, 4);
         if (theme is DecorTheme.Crypt or DecorTheme.Prison or DecorTheme.Ossuary or DecorTheme.None)
             count = Math.Max(1, count - 1);
@@ -465,11 +556,12 @@ internal sealed class DecorRun
     /// <summary>Corredores não ganham móveis: só tochas espaçadas, teias nas curvas e miudezas no chão.</summary>
     private void Corridors()
     {
+        var outdoor = _model?.HallDecor; // rua ou alameda: enfeite próprio no lugar das tochas
         var builtMap = Style != LayoutStyle.Cave;
         var walls = _a.HallWalls.OrderBy(w => w.Middle.Y).ThenBy(w => w.Middle.X).ToList();
         if (builtMap)
         {
-            var torch = DecorCatalog.Get("wall-torch");
+            var torch = DecorCatalog.Get(outdoor ?? "wall-torch");
             foreach (var wall in walls)
             {
                 // Só conta a luz que se vê dali: a tocha de uma sala, atrás da parede, não ilumina o corredor.
@@ -482,6 +574,8 @@ internal sealed class DecorRun
                 _lights.Add(spot.Center);
             }
         }
+
+        if (outdoor is not null) return; // ao ar livre não há nichos, teias nem pedriscos
 
         Niches();
 

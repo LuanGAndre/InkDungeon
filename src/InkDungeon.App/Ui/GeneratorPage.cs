@@ -1,3 +1,5 @@
+using InkDungeon.Core;
+
 namespace InkDungeon.App;
 
 /// <summary>A página "Gerador": formato, mobília, semente, proporções e armadilhas sorteadas.</summary>
@@ -10,6 +12,9 @@ internal sealed class GeneratorPage : Panel
     private readonly ComboBox _format;
     private readonly Label _formatTip;
     private readonly CheckBox _furnish = new() { Text = "Mobiliar as salas", AutoSize = true, Margin = new Padding(1, 4, 0, 6) };
+    private readonly ComboBox _furnishing;
+    private readonly Label _furnishingTip;
+    private FurnishingModel? _terrainFurnishing; // o do tipo de terreno, para o "Automático"
     private readonly NumberField _seed;
     private readonly LinkLabel _repeat = new()
     {
@@ -51,6 +56,18 @@ internal sealed class GeneratorPage : Panel
 
         _tips.SetToolTip(_furnish, "Põe móveis nas salas do mapa gerado; dá para apagar um a um.");
         table.Full(_furnish);
+
+        _furnishing = table.Choice("Ambiente dos móveis");
+        _furnishing.Items.Add(AutomaticFurnishing);
+        _furnishing.Items.AddRange([.. FurnishingModels.All]);
+        _furnishing.SelectedIndex = 0;
+        _tips.SetToolTip(_furnishing, "Que salas e móveis o botão Mobiliar e o gerador colocam.");
+        _furnishingTip = table.Caption("", muted: true);
+        _furnishingTip.AutoSize = false;
+        _furnishingTip.Dock = DockStyle.Fill;
+        _furnishingTip.Height = 48; // três linhas
+        _furnishing.SelectedIndexChanged += (_, _) => DescribeFurnishing();
+        DescribeFurnishing();
 
         _seed = table.Number("Semente", int.MinValue, int.MaxValue, "Decide o mapa e as armadilhas sorteadas.", _tips);
         _tips.SetToolTip(_repeat, "Refaz o mapa com a mesma semente e as opções de agora.");
@@ -120,6 +137,35 @@ internal sealed class GeneratorPage : Panel
         set => _furnish.Checked = value;
     }
 
+    internal const string AutomaticFurnishing = "Automático (segue o terreno)";
+
+    /// <summary>O ambiente escolhido à mão; vazio = automático.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public string Furnishing
+    {
+        get => (_furnishing.SelectedItem as FurnishingModel)?.Name ?? "";
+        set => _furnishing.SelectedItem = (object?)FurnishingModels.Named(value) ?? AutomaticFurnishing;
+    }
+
+    /// <summary>O ambiente que vale agora; null = a mistura comum de masmorra.</summary>
+    public FurnishingModel? ChosenFurnishing => _furnishing.SelectedItem as FurnishingModel ?? _terrainFurnishing;
+
+    internal string FurnishingText => _furnishingTip.Text;
+
+    /// <summary>O tipo de terreno mudou: o automático acompanha.</summary>
+    public void ShowTerrainFurnishing(FurnishingModel? model)
+    {
+        _terrainFurnishing = model;
+        DescribeFurnishing();
+    }
+
+    private void DescribeFurnishing() => _furnishingTip.Text = ChosenFurnishing switch
+    {
+        null => "Terreno sem modelo próprio: mistura de masmorra.",
+        { } model when Furnishing.Length > 0 => $"Salas: {model.Summary}.",
+        { } model => $"{model.Name}: {model.Summary}.",
+    };
+
     public int Leaf => _leaf.Committed;
     public int LoopsPercent => _loops.Committed;
     public int CorridorTrapPercent => _corridorTraps.Committed;
@@ -134,6 +180,7 @@ internal sealed class GeneratorPage : Panel
         _loading = true;
         Format = settings.Layout;
         _furnish.Checked = settings.Furnish;
+        Furnishing = settings.Furnishing;
         Set(_seed, settings.Seed);
         Set(_leaf, settings.Leaf);
         Set(_loops, settings.LoopsPercent);

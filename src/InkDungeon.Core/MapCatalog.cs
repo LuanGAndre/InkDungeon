@@ -55,6 +55,9 @@ public sealed record MapStyle
     public string Treasure { get; init; } = "Baú com ouro";
     public bool ShowGrid { get; init; } = true;
 
+    /// <summary>Um canal de água turva no meio do chão, com passarela de pedra em volta.</summary>
+    public bool Channel { get; init; }
+
     /// <summary>Como a prévia e o PNG tratam o contorno desenhado.</summary>
     public OutlineStyle Outline { get; init; }
 }
@@ -71,6 +74,19 @@ public sealed record TerrainPreset(string Name, MapStyle Style, LayoutStyle Layo
 /// </summary>
 public static class MapCatalog
 {
+    /// <summary>Os pincéis de planta.</summary>
+    public static IReadOnlyList<PropBrush> PlantBrushes => DecorCatalog.PlantBrushes;
+
+    /// <summary>Os pincéis de peças de cidade.</summary>
+    public static IReadOnlyList<PropBrush> CityBrushes => DecorCatalog.CityBrushes;
+
+    /// <summary>Os outros grupos de pincéis de peças.</summary>
+    public static IReadOnlyList<PropGroup> ExtraBrushGroups => DecorCatalog.ExtraBrushGroups;
+
+    /// <summary>Todos os pincéis de peças.</summary>
+    public static IEnumerable<PropBrush> AllPropBrushes =>
+        PlantBrushes.Concat(CityBrushes).Concat(ExtraBrushGroups.SelectMany(g => g.Brushes));
+
     private const int ArtPixelsPerCell = 200;
     private const double BackgroundShade = 0.55;
 
@@ -127,6 +143,7 @@ public static class MapCatalog
         new("Assoalho escuro", Textures + "Wooden_Floors/Wooden_Flooring_A_Dark.jpg"),
         new("Assoalho claro", Textures + "Wooden_Floors/Wooden_Flooring_A_Light.jpg"),
         new("Chão de caverna", "3|Mountain/!Wilderness/Textures/Rock/Cave_Floor_01_A.jpg"),
+        new("Grama", "3|Woodlands/!Wilderness/Textures/Grass/Grass_A_01.jpg"),
         new("Cor simples", null),
     ];
 
@@ -137,6 +154,7 @@ public static class MapCatalog
         new("Pedra lisa", Stone + "Smooth_Stone_Floor_Terrain_C_01.jpg"),
         new("Musgo", Stone + "Rock_Tiles_A_Mossy_01.jpg"),
         new("Rocha de caverna", "3|Mountain/!Wilderness/Textures/Rock/Rock_A_01.jpg"),
+        new("Telhado de palha", Textures + "Roof/Roof_Texture_Hay_01_A1.png"),
         new("Preto liso", null),
     ];
 
@@ -208,6 +226,8 @@ public static class MapCatalog
         new("Losango dourado", null),
     ];
 
+    private const string SewerWater = "3|Swamp/!Wilderness/Textures/Water/Water_Opaque_A_05.jpg";
+
     private static readonly ArtChoice Stairs =
         new("Escada", Building + "Stairs_and_Ladders/Stairs_Stone/Stairs_Stone_Earthy_C_1x1.png");
 
@@ -253,6 +273,21 @@ public static class MapCatalog
             Wall = "Rocha natural", WallColor = "Terrosa", RoomFloor = "Chão de caverna", CorridorFloor = "Chão de caverna",
             Background = "Rocha de caverna", Door = "Troncos", Trap = "Teia de aranha",
         }, LayoutStyle.Cave),
+        new("Esgoto", new MapStyle
+        {
+            Wall = "Tijolo", WallColor = "Ardósia", RoomFloor = "Pedra com musgo", CorridorFloor = "Pedra com musgo",
+            Background = "Musgo", Door = "Metal", Trap = "Ácido", Channel = true,
+        }),
+        new("Cidade", new MapStyle
+        {
+            Wall = "Pedra com argamassa", RoomFloor = "Paralelepípedos", CorridorFloor = "Pedrinhas",
+            Background = "Telhado de palha", Door = "Madeira simples",
+        }),
+        new("Jardim", new MapStyle
+        {
+            Wall = "Pedra com argamassa", RoomFloor = "Grama", CorridorFloor = "Pedrinhas", Background = "Musgo",
+            Door = "Madeira simples",
+        }),
     ];
 
     /// <summary>True se dá para achar a arte de mapa a partir da pasta.</summary>
@@ -379,11 +414,14 @@ public static class MapCatalog
             .OfType<ArtChoice>()
             .ToDictionary(choice => choice.Name, Art);
 
-        return Tileset.Create(
+        var tileset = Tileset.Create(
             ArtPixelsPerCell, images, walls, BackgroundShade, style.ShowGrid, traps, named,
             wallStrip: FullPath(strip),
             trapNames: random.Select(c => c.Name).ToList(), style: style, wallKind: kind, wallColor: color,
             artPaths: path => FullPath(path)!);
+        // Sem o arquivo da água, o canal sai em cor chapada.
+        if (style.Channel && FullPath(SewerWater) is { } water && File.Exists(water)) tileset.ChannelImage = water;
+        return tileset;
     }
 
     /// <summary>
